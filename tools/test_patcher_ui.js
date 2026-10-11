@@ -1,8 +1,10 @@
-// node tools/test_patcher_ui.js [version] : runs the patcher page scripts on a
-// tiny fake DOM with build/<version>/orig.bin as the chosen file, switches the
-// language, clicks "PPF" and checks the result against build/<version>/hotkeys.ppf
+// node tools/test_patcher_ui.js [version] [image] : runs the patcher page scripts
+// on a tiny fake DOM with build/<version>/orig.bin (or the given .bin / .chd) as
+// the chosen file, switches the language, clicks "PPF" and checks the result
+// against build/<version>/hotkeys.ppf
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), vid = process.argv[2] || 'us';
+global.require = require;                     /* chd.js uses zlib under Node */
 const html = fs.readFileSync(path.join(root, 'patcher', 'RE1-Hotkeys-Patcher.html'), 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const els = {}, saved = [], all = [];
@@ -32,11 +34,11 @@ for (const s of scripts) new Function(s)();
 console.log('lang fr:', tagged[1].innerHTML, '|', get('versions').textContent);
 langButtons[0].listeners.click();
 console.log('lang en:', tagged[1].innerHTML);
-const binPath = path.join(root, 'build', vid, 'orig.bin'), size = fs.statSync(binPath).size;
-const file = { name: 'game.bin', size, slice(a, b) { return { arrayBuffer: async () => { const fd = fs.openSync(binPath, 'r'); const u = Buffer.alloc(b - a); fs.readSync(fd, u, 0, b - a, a); fs.closeSync(fd); return u.buffer.slice(u.byteOffset, u.byteOffset + u.length); } }; } };
+const binPath = process.argv[3] || path.join(root, 'build', vid, 'orig.bin'), size = fs.statSync(binPath).size;
+const file = { name: path.basename(binPath), size, slice(a, b) { return { arrayBuffer: async () => { const fd = fs.openSync(binPath, 'r'); const u = Buffer.alloc(b - a); fs.readSync(fd, u, 0, b - a, a); fs.closeSync(fd); return u.buffer.slice(u.byteOffset, u.byteOffset + u.length); } }; } };
 (async () => {
   await get('file').listeners.change({ target: { files: [file] } });
-  console.log('status:', get('status').innerHTML.replace(/<[^>]+>/g, ''), '| enabled:', !get('dlBin').disabled);
+  console.log('status:', get('status').innerHTML.replace(/<[^>]+>/g, ''), '| bin:', !get('dlBin').disabled, 'ppf:', !get('dlPpf').disabled);
   get('dlPpf').listeners.click();
   const ppf = blobs[blobs.length - 1].parts[0];
   const ref = fs.readFileSync(path.join(root, 'build', vid, 'hotkeys.ppf'));

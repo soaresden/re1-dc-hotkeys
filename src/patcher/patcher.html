@@ -72,7 +72,7 @@
 
   <section>
     <h2><span class="step">1</span><span data-t="s1"></span></h2>
-    <input type="file" id="file" accept=".bin">
+    <input type="file" id="file" accept=".bin,.chd">
     <div class="status" id="status"></div>
     <p class="versions" id="versions"></p>
   </section>
@@ -96,6 +96,7 @@
 
 <script>
 /*CORE*/
+/*CHD*/
 </script>
 <script>
 /*DATA*/
@@ -107,22 +108,25 @@
   const T = {
     en: {
       version: 'version', s1: 'Game image', s2: 'Options', s3: 'Patch',
-      pick: 'Pick the original Redump <b>.bin</b> of the game (data track). Nothing is uploaded: everything happens in your browser.',
+      pick: 'Pick the original <b>.bin</b> (Redump, data track) or <b>.chd</b> of the game. Nothing is uploaded: everything happens in your browser.',
       supported: 'Supported: ',
       badSize: n => 'Unknown image size (' + n + ' bytes): it must be the original Redump .bin of a supported version.',
+      okChd: v => '✔ ' + v + ' (.chd): original executable recognised. Download the <b>.ppf</b> and put it next to the .chd.',
+      badChd: e => 'This .chd can not be read (' + e + ').',
+      noChd: 'No supported version found in this .chd: it must be an original image.',
       reading: 'Reading…',
       ok: v => '✔ ' + v + ': original executable recognised.',
       already: 'This image is already patched: pick the original one.',
       badExe: c => 'Executable not recognised (CRC ' + c + '): it must be the original Redump image.',
       dlBin: 'Download the patched .bin (+ .cue)', dlPpf: 'Download a .ppf',
-      note: 'The <b>.ppf</b> is for DuckStation (“Apply Image Patches”): put it next to the original image with the same file name. It also works with a <b>.chd</b> of the same game.<br>Only have a .chd? Extract the .bin first: <kbd>chdman extractcd -i game.chd -o game.cue -ob game.bin</kbd>',
+      note: 'The <b>.ppf</b> is for DuckStation (“Apply Image Patches” in the console settings): put it next to the original image (.bin or .chd) with the same file name — the patcher names it after your file. From a .chd, only the .ppf can be made.',
       footer: 'The patch only changes the game executable, not the textures.',
       feats: [
         ['Move items with <kbd>Square</kbd>', 'In the inventory: Square picks an item up, Square on another one swaps them. The equipped weapon follows its item.'],
         ['Quick slots <kbd>L2</kbd> + d-pad', 'The first 4 slots (arrows ↑ ↓ ← →): weapon = equip, healing item = use. While L2 is held, the d-pad no longer moves the character.'],
         ['Quick-slot overlay', 'Hold L2 to see the 4 slots at the bottom of the screen (icons, quantities, equipped weapon).'],
         ['Health, top left', 'Health in digits, in the colour of the condition (green, yellow, orange, red).'],
-        ['Equipped weapon and ammo', 'Under the health: weapon icon and remaining ammo (red when empty).'],
+        ['Equipped weapon and ammo', 'Under the health: weapon icon, loaded ammo (red when empty) and, in blue, the ammo of its type you carry.'],
         ['Quick turn <kbd>Square</kbd> + <kbd>Down</kbd>', 'Like in RE3: a fast 180° turn.'],
         ['In-game options menu', 'Hold <kbd>Select</kbd> 5 seconds in game: the game pauses and a menu switches the other options on or off.'],
         ['Quick reload <kbd>R1</kbd> + <kbd>Circle</kbd>', 'Fills the equipped weapon up to its capacity with the ammo of its type you carry.'],
@@ -130,22 +134,25 @@
     },
     fr: {
       version: 'version', s1: 'Image du jeu', s2: 'Options', s3: 'Patcher',
-      pick: 'Choisis le <b>.bin</b> Redump d\'origine du jeu (piste de données). Rien n\'est envoyé : tout se passe dans ton navigateur.',
+      pick: 'Choisis le <b>.bin</b> (Redump, piste de données) ou le <b>.chd</b> d\'origine du jeu. Rien n\'est envoyé : tout se passe dans ton navigateur.',
       supported: 'Versions prises en charge : ',
       badSize: n => 'Taille d\'image inconnue (' + n + ' octets) : il faut le .bin Redump d\'origine d\'une version prise en charge.',
+      okChd: v => '✔ ' + v + ' (.chd) : exécutable d\'origine reconnu. Télécharge le <b>.ppf</b> et place-le à côté du .chd.',
+      badChd: e => 'Ce .chd ne peut pas être lu (' + e + ').',
+      noChd: 'Aucune version prise en charge dans ce .chd : il faut une image d\'origine.',
       reading: 'Lecture…',
       ok: v => '✔ ' + v + ' : exécutable d\'origine reconnu.',
       already: 'Cette image est déjà patchée : choisis l\'image d\'origine.',
       badExe: c => 'Exécutable non reconnu (CRC ' + c + ') : il faut l\'image Redump d\'origine.',
       dlBin: 'Télécharger le .bin patché (+ .cue)', dlPpf: 'Télécharger un .ppf',
-      note: 'Le <b>.ppf</b> sert à DuckStation (« Apply Image Patches ») : place-le à côté de l\'image d\'origine avec le même nom de fichier. Ça marche aussi avec un <b>.chd</b> du même jeu.<br>Seulement un .chd ? Extrais d\'abord le .bin : <kbd>chdman extractcd -i jeu.chd -o jeu.cue -ob jeu.bin</kbd>',
+      note: 'Le <b>.ppf</b> sert à DuckStation (« Apply Image Patches » dans les réglages Console) : place-le à côté de l\'image d\'origine (.bin ou .chd) avec le même nom de fichier — le patcheur le nomme d\'après ton fichier. Depuis un .chd, seul le .ppf peut être produit.',
       footer: 'Le patch ne modifie que l\'exécutable du jeu, pas les textures.',
       feats: [
         ['Déplacer les objets avec <kbd>Carré</kbd>', 'Dans l\'inventaire : Carré prend un objet, Carré sur un autre les échange. L\'arme équipée suit son objet.'],
         ['Cases rapides <kbd>L2</kbd> + croix', 'Les 4 premières cases (flèches ↑ ↓ ← →) : arme = équiper, soin = utiliser. Pendant L2, la croix ne fait plus marcher.'],
         ['Overlay des cases rapides', 'En maintenant L2, les 4 cases s\'affichent en bas de l\'écran (icônes, quantités, arme équipée).'],
         ['Vie en haut à gauche', 'La santé en chiffres, couleur de l\'état (vert, jaune, orange, rouge).'],
-        ['Arme équipée et munitions', 'Sous la vie : icône de l\'arme et munitions restantes (rouge à zéro).'],
+        ['Arme équipée et munitions', 'Sous la vie : icône de l\'arme, balles chargées (rouge à zéro) et, en bleu, les munitions de ce type que tu portes.'],
         ['Demi-tour <kbd>Carré</kbd> + <kbd>Bas</kbd>', 'Comme dans RE3 : un demi-tour rapide.'],
         ['Menu d\'options en jeu', 'Maintiens <kbd>Select</kbd> 5 secondes en jeu : le jeu se met en pause et un menu active ou désactive les autres options.'],
         ['Rechargement rapide <kbd>R1</kbd> + <kbd>Rond</kbd>', 'Remplit l\'arme équipée jusqu\'à sa capacité avec les munitions de ce type que tu portes.'],
@@ -198,14 +205,32 @@
     lang = b.dataset.lang; store.set('re1hk.lang', lang); render();
   }));
 
-  let file = null, vid = null, sectors = null, exe = null;
+  let file = null, vid = null, sectors = null, exe = null, isChd = false;
   const SECTOR = P.SECTOR;
   const range = () => { const V = D.versions[vid]; return [V.exeLba * SECTOR, V.exeSectors * SECTOR]; };
+  const label = V => V.name.replace('Resident Evil - ', '') + ' (' + V.serial + ')';
+
+  /* .chd: the version is the one whose executable is found at its place */
+  async function openChd() {
+    let chd;
+    try { chd = await window.RE1Chd.open(file); } catch (e) { say('badChd', 'bad', e.message); return; }
+    for (const [k, V] of Object.entries(D.versions)) {
+      let s;
+      try { s = await chd.readSectors(V.exeLba, V.exeSectors); } catch (e) { continue; }
+      const x = P.readExe(s), crc = P.crc32(x);
+      if (crc === V.exeCrc) { vid = k; sectors = s; exe = x; say('okChd', 'ok', label(V)); dlPpf.disabled = false; return; }
+      if (crc === V.patchedCrc) { say('already', 'bad'); return; }
+    }
+    say('noChd', 'bad');
+  }
 
   document.getElementById('file').addEventListener('change', async ev => {
     file = ev.target.files[0]; vid = sectors = exe = null;
     dlBin.disabled = dlPpf.disabled = true;
     if (!file) return;
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    isChd = String.fromCharCode(...head) === 'MComprHD';
+    if (isChd) { say('reading'); await openChd(); return; }
     vid = P.versionForSize(file.size);
     if (!vid) { say('badSize', 'bad', file.size.toLocaleString(lang)); return; }
     say('reading');
@@ -213,7 +238,7 @@
     sectors = new Uint8Array(await file.slice(start, start + len).arrayBuffer());
     exe = P.readExe(sectors);
     const crc = P.crc32(exe), V = D.versions[vid];
-    if (crc === V.exeCrc) { say('ok', 'ok', V.name.replace('Resident Evil - ', '') + ' (' + V.serial + ')'); dlBin.disabled = dlPpf.disabled = false; }
+    if (crc === V.exeCrc) { say('ok', 'ok', label(V)); dlBin.disabled = dlPpf.disabled = false; }
     else if (crc === V.patchedCrc) say('already', 'bad');
     else say('badExe', 'bad', crc.toString(16));
   });
@@ -222,7 +247,7 @@
     const cfg = checks.map(c => c.checked ? 1 : 0);
     return P.encodeSectors(sectors, P.patchExe(vid, exe, cfg));
   }
-  const stem = () => file.name.replace(/\.bin$/i, '');
+  const stem = () => file.name.replace(/\.(bin|chd)$/i, '');
   /* .cue of the patched image: one file, or (Redump track 1 alone) the
      patched track 1 + the original track 2 file, unchanged */
   function cue(name) {

@@ -2,6 +2,15 @@
 
 *[Version française](CHANGELOG.fr.md)*
 
+## v1.2.0 — 2026-10-11
+
+### New
+- **The patcher reads .chd files**: pick your original .chd directly (no more `chdman extractcd`). The version is recognised and the patcher makes the **.ppf**, named after your .chd: put it next to it and enable *Apply Image Patches* in DuckStation. Only the ~40 compressed blocks holding the game executable are read (LZMA and deflate CD codecs), in a fraction of a second. From a .chd the patcher makes the .ppf only (writing a whole patched .chd in the browser is not possible).
+- A patched image (.bin or .chd) is recognised and refused: pick the original.
+
+### Developer
+- `src/patcher/chd.js` (CHD v5 reader: compressed map, LZMA decoder, CRC check of every block), `tools/test_chd.js` (sectors read from the .chd = sectors of the .bin, for the three versions).
+
 ## v1.1.0 — 2026-10-11
 
 ### New

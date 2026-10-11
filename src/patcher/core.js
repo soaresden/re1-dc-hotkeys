@@ -187,5 +187,5 @@
     return new Uint8Array(Buffer.from(s, 'base64'));
   }
 
-  root.RE1Patch = Object.assign(root.RE1Patch || {}, { SECTOR, crc32, readExe, makeTail, patchExe, versionForSize, encodeSectors, makePPF });
+  root.RE1Patch = Object.assign(root.RE1Patch || {}, { SECTOR, crc32, readExe, makeTail, patchExe, versionForSize, encodeSectors, makePPF, eccPQ });
 })(typeof window !== 'undefined' ? window : globalThis);

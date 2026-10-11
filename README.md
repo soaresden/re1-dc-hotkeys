@@ -41,15 +41,15 @@ The patcher recognises the version by itself. Other releases (Europe in English,
 
 Open **[the online patcher](https://soaresden.github.io/re1-dc-hotkeys/)** (or download [`patcher/RE1-Hotkeys-Patcher.html`](patcher/RE1-Hotkeys-Patcher.html) and open it offline; English / French switch at the top right), then:
 
-1. pick your original `.bin` (the version is detected);
+1. pick your original `.bin` or `.chd` (the version is detected);
 2. tick the features you want;
-3. download either the **patched .bin (+ .cue)**, or a **.ppf**.
+3. download either the **patched .bin (+ .cue)**, or a **.ppf** (from a `.chd`, the .ppf only).
 
 Everything runs in your browser; nothing is uploaded. The patcher contains no game data: it reads the executable from your own disc image and rebuilds the sectors (EDC/ECC included).
 
 **DuckStation with a .ppf:** enable *Settings → Console → Apply Image Patches* and put the `.ppf` next to the original image, with the same file name (`My Game.bin` → `My Game.ppf`). It also works with a `.chd` of the same game.
 
-**Only have a .chd?** Extract the `.bin` first: `chdman extractcd -i game.chd -o game.cue -ob game.bin`.
+**With a .chd:** pick it in the patcher, download the `.ppf` (named after your `.chd`) and put it next to the `.chd` with *Apply Image Patches* on in DuckStation. The patcher reads only the blocks of the CHD holding the game executable.
 
 ### Option 2 — xdelta (all features on)
 

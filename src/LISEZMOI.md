@@ -9,7 +9,7 @@ Versions prises en charge : France (SLES-00970), USA (SLUS-00551), USA Dual Shoc
 - le **.bin patché** (+ son .cue) ;
 - ou un **.ppf** pour DuckStation : active « Apply Image Patches » dans les réglages Console et place le `.ppf` à côté de l'image d'origine (`.bin` ou `.chd`), avec le même nom de fichier.
 
-Tout se passe dans le navigateur, rien n'est envoyé. Le patcheur ne contient aucune donnée du jeu : il lit l'exécutable sur ton image. Jeu uniquement en `.chd` : `chdman extractcd -i jeu.chd -o jeu.cue -ob jeu.bin`.
+Tout se passe dans le navigateur, rien n'est envoyé. Le patcheur ne contient aucune donnée du jeu : il lit l'exécutable sur ton image. Il accepte aussi un `.chd` : il en lit seulement les blocs de l'exécutable et produit le `.ppf` (au nom du `.chd`) à poser à côté pour DuckStation.
 
 **Patchs tout faits** (toutes les options), dans `patch/` : un `.xdelta` par version (xdelta3, Delta Patcher…), à appliquer sur le BIN d'origine (SHA1 dans le README).
 

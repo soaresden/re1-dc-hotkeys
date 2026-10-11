@@ -159,6 +159,8 @@ Select maintenu `OPT_HOLD` = 5 × `GAME_FPS` images de jeu (25 PAL, 30 NTSC : `g
 
 **PPF local renommé `hotkeys.ppf`** : PCSX-Redux (et DuckStation) appliquent tout seuls un `.ppf` de même nom que l'image ; `patched.ppf` à côté de `patched.bin` réappliquait un ancien patch aux démarrages à froid.
 
+**Lecture des CHD dans le patcheur** (`src/patcher/chd.js`, inséré dans la page par `build.py`) : en-tête v5, table compressée (Huffman 16 codes / 8 bits + RLE, comme MAME `decompress_v5_map`), blocs cdlz (LZMA brut lc3 lp0 pb2, décodeur JS d'après LzmaSpec) et cdzl / subcode (deflate brut : `zlib` sous Node, `DecompressionStream('deflate-raw')` dans le navigateur, vérifié identique), blocs non compressés et auto-références ; cdfl refusé (audio seulement). Les secteurs dont chdman a retiré sync + ECC (bit dans l'en-tête du bloc) sont reconstruits : **en Mode 2 l'ECC se calcule en-tête (octets 12..15) à zéro**. CRC16 de chaque bloc vérifié. La page lit les ~40 blocs de l'exe à l'emplacement de chaque version et compare le CRC32 de l'exe. Depuis un CHD : `.ppf` seulement. Test : `node tools/test_chd.js <chd> <orig.bin> <lba> <secteurs>` et `node tools/test_patcher_ui.js <v> <chd>`. CHD FR d'origine recréé dans `build/fr/orig.chd` (l'original n'est plus à la racine).
+
 **HUD munitions** : à côté des balles chargées (vert), réserve en bleu = somme des quantités des objets `ammo_of[arme]` de l'inventaire (table dans feat_hud.S : Beretta 0x0B, fusil 0x0C, Colt Python 0x04 → 0x0E, 0x05 → 0x0D, bazookas 0x07/08/09 → 0x10/11/12 ; liste d'objets donnée par Denis).
 
 Testé (PCSX-Redux) sur les 3 versions : ouverture, bascule, reprise, effet immédiat ; démarrage avec BIOS Sony SCPH-5502 (FR) et SCPH-1001 (US) : tas du noyau < 0xE600.
