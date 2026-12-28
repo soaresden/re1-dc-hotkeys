@@ -13,12 +13,20 @@
      5 quickturn   feat_quickturn.S   Square + Down: 180 degree turn
      6 options     feat_options.S     hold Select: in-game menu to switch the others
      7 reload      feat_reload.S      R1 + Circle: fill the weapon from the ammo carried
+     8 doorskip    feat_doorskip.S    no door animation, no door files to load
+     9 quickknife  feat_quickknife.S  L1: one knife slash with any weapon in hand
+    10 knife_power feat_knifemods.S   knife damage x5    (off by default)
+    11 knife_speed feat_knifemods.S   knife twice as fast (off by default)
    Shared code: lib.S (game state tests, primitives, numbers).
 
-   Three calls of the game are redirected (src/build_patch.py):
+   Seven calls of the game are redirected (src/build_patch.py):
      SITE_HOOK  jal LOOP_NEXT   -> hook        every frame, after the pad read
      SITE_GRID  jal F_GRID_DRAW -> draw_hook   inventory item grid
      SITE_FRAME jal F_PAL_ANIM  -> frame_hook  every frame, the OT is complete
+     SITE_DOOR     jal F_DOOR_MODEL -> door_hook  start of a room change
+     SITE_DOORWAIT jal F_TASK_YIELD -> door_wait  room loaded, waits for the door
+     SITE_KNIFE_HIT  jal F_HIT      -> knife_hit   knife slash: damage
+     SITE_KNIFE_ANIM jal F_SET_ANIM -> knife_anim  knife slash: animation
 */
         .set noreorder
         .set noat
@@ -31,6 +39,9 @@ _start:
         .globl config
 config:
         .byte   1, 1, 1, 1, 1, 1, 1, 1
+        .byte   1, 1, 0, 0                 /* CONFIG_SIZE bytes in all; the last two change the game: off */
+        .globl config_end
+config_end:
 
 boot:
         /* the last BLOCK_SIZE bytes of the original image (from TAIL_START)
@@ -88,7 +99,12 @@ hook:
         addiu   $t0, $t0, %lo(st)
         li      $t1, 0xff
         sb      $t1, ST_PICK($t0)
-        CFG($t0, C_OPTIONS)
+        CFG($t0, C_QUICKKNIFE)
+        beqz    $t0, 5f
+        nop
+        jal     quickknife_input           /* first: puts the weapon back after a slash */
+        nop
+5:      CFG($t0, C_OPTIONS)
         beqz    $t0, 3f
         nop
         jal     options_hook               /* v0 = 1: the frame is the menu's */
@@ -221,6 +237,11 @@ draw_hook:
 #include "feat_quickslots.S"
 #include "feat_quickturn.S"
 #include "feat_hud.S"
+#include "feat_doorskip.S"
+/* third code range (.text3), at QK_CODE */
+#include "feat_quickknife.S"
+/* fourth code range (.text4), at KM_CODE */
+#include "feat_knifemods.S"
 /* second code range (.text2): unreachable game code at OPT_CODE, see
    feat_options.S; the overlay lives there too (no room left in the block) */
         .section .text2, "ax"
@@ -244,8 +265,11 @@ st:                                        /* state of the features */
         .byte   0                          /* ST_LOCK: down is ignored until released */
         .hword  0                          /* ST_YBIAS: 0 or 240, see frame_hook */
         .byte   0                          /* ST_MENU: see menu_open */
-        .byte   0
+        .byte   0                          /* ST_DOOR: see feat_doorskip.S */
         .byte   0, 0, 0, 0                 /* ST_OPT, ST_OPTCUR, ST_SELCNT, ST_OPTLOCK */
+        .globl qk
+qk:     .word   0                          /* ST_QK: feat_quickknife.S, QK_* */
+        .word   KNIFE, QK_FRAMES, QK_TABLE, QK_MODEL, ANIM_BUF
 
         .section .tail
         .balign 4

@@ -4,16 +4,30 @@
 
 A gameplay mod for **Resident Evil – Director's Cut (PlayStation)** that adds modern conveniences without touching a single texture:
 
+**Weapons and healing**
+
 - **L2 + d-pad quick slots** — equip a weapon or heal without opening the inventory
+- **Quick reload** — R1 + Circle fills the equipped weapon from the ammo you carry
+- **Quick knife** — L1: one knife slash with any weapon in hand (the knife must be in your inventory)
+- **Stronger / faster knife** *(off by default)* — knife damage x5 (a zombie falls in two hits at most), knife speed x2
+
+**On screen**
+
 - **Quick-slot overlay** — hold L2 to see your four quick slots at the bottom of the screen
 - **Health display** — top left, in the colour of the game's own condition (Fine / Caution / Danger)
 - **Equipped weapon & ammo** — under the health: loaded ammo, and the ammo of that type you carry (all stacks added up)
-- **Quick turn** — Square + Down, like in RE3
-- **Quick reload** — R1 + Circle fills the equipped weapon from the ammo you carry
-- **Move items in the inventory** — Square to pick an item up, Square again to swap it with another one
-- **In-game options menu** — hold Select for 5 seconds: the game pauses on its last frame and you switch any of the above on or off
 
-Every feature can be switched on or off in the patcher, and in game with the options menu.
+**Moving around and inventory**
+
+- **Quick turn** — Square + Down, like in RE3
+- **Door skip** — no door animation between rooms, about 2 seconds saved per door
+- **Move items in the inventory** — Square to pick an item up, Square again to swap it with another one
+
+**Settings**
+
+- **In-game options menu** — hold Select for 5 seconds: the game pauses on its last frame; pick a theme, then switch its options on or off
+
+Every feature can be switched on or off in the patcher, and in game with the options menu. The two knife settings change the game's balance, so they are off unless you ask for them.
 
 | In game (L2 held) | Options menu (hold Select 5 s) |
 |---|---|
@@ -51,9 +65,9 @@ Everything runs in your browser; nothing is uploaded. The patcher contains no ga
 
 **With a .chd:** pick it in the patcher, download the `.ppf` (named after your `.chd`) and put it next to the `.chd` with *Apply Image Patches* on in DuckStation. The patcher reads only the blocks of the CHD holding the game executable.
 
-### Option 2 — xdelta (all features on)
+### Option 2 — xdelta (default features)
 
-Apply the [`patch/`](patch/) xdelta of your version to the original `.bin` with xdelta3, Delta Patcher or any xdelta tool. For the Dual Shock version, the xdelta is made for the single 720 MB .bin (e.g. extracted from a .chd); with a Redump *(Track 1)* file, use the patcher.
+Apply the [`patch/`](patch/) xdelta of your version to the original `.bin` with xdelta3, Delta Patcher or any xdelta tool. For the Dual Shock version, the xdelta is made for the single 720 MB .bin (e.g. extracted from a .chd); with a Redump *(Track 1)* file, use the patcher. The two knife settings are off in the xdelta files: switch them on in the options menu, or use the patcher.
 
 ## Controls
 
@@ -63,7 +77,8 @@ Apply the [`patch/`](patch/) xdelta of your version to the original `.bin` with 
 | In game | hold **L2** | quick-slot overlay; the d-pad no longer moves the character |
 | In game | **Square + Down** | 180° quick turn |
 | In game | **R1 + Circle** | reload the equipped weapon up to its capacity (Beretta 15, shotgun / Colt / bazooka 6) from the ammo of its type you carry |
-| In game | hold **Select** 5 s | options menu: **Up / Down** choose, **Cross** (or Left / Right) switch, **Start** (or Triangle / Select) back to the game |
+| In game | **L1** | one knife slash, then your weapon comes back; hold **Down** for a low slash |
+| In game | hold **Select** 5 s | options menu: **Up / Down** choose, **Cross** open a theme or switch an option, **Start** (or Triangle / Select) back to the themes, then to the game |
 | Inventory | **Square** on an item, then **Square** on another | swap them (the equipped weapon follows its item); Square on the same item or closing the menu cancels |
 
 The quick slots are the four top cells of the inventory (the 2×2 square); the mod draws a translucent arrow on each of them.
@@ -74,24 +89,27 @@ The quick slots are the four top cells of the inventory (the 2×2 square); the m
 - Square only swaps two occupied cells: the game requires an inventory without holes.
 - The on-screen display is hidden in menus, cutscenes and doors.
 - The options menu changes are not saved: the patcher's choice comes back at the next boot.
-- Tested with Jill on all three versions in PCSX-Redux (OpenBIOS; boot also checked with the Sony SCPH-5502 BIOS), and the FR version on emulator with a Sony BIOS. Not tested on real hardware, nor with Chris (6 slots) and Rebecca yet: reports welcome.
+- Quick knife: the first slash pauses the game for a moment (the knife is read from the disc), and the slash makes no sound with another weapon in hand.
+- Door skip: the door sounds are gone too.
+- Knife damage x5 applies to every enemy, bosses included.
+- Tested with Jill on all three versions in PCSX-Redux (OpenBIOS; boot also checked with the Sony SCPH-5502 BIOS), and the FR version on emulator with a Sony BIOS. Not tested on real hardware, nor with Rebecca yet; Chris was only tested for the inventory grid and the knife: reports welcome.
 
 ## How it works
 
 - A 6 KB code block is loaded at `0x8000E800`, in kernel memory the BIOS reserves but does not use (the Sony kernel heap ends at `0xE600` with this game's settings). The executable header loads the image there without changing the file size; the last 6 KB of the original image are rebuilt at boot from compressed segments stored in the block.
-- Three calls of the game are redirected: the main loop after the pad read (input), the inventory grid draw (arrows, highlight), and the main loop once the frame's ordering table is complete (HUD, overlay).
+- Seven calls of the game are redirected. Three of them do most of the work: the main loop after the pad read (input), the inventory grid draw (arrows, highlight), and the main loop once the frame's ordering table is complete (HUD, overlay). The others are two in the room change (door skip) and two in the knife slash (damage, speed).
 - The HUD and overlay are GPU primitives built by the mod, using textures the game keeps in VRAM during play (the inventory digits and the item icon cache).
 - A weapon swap runs as a game task, like the inventory does. The weapon sounds are loaded through the weapon model buffer instead of the buffer the game uses in the inventory: in game that buffer holds the copy of the room background, and loading there leaves stripes at the top of the screen.
 - Each feature is one byte of the `config` table at the start of the block, written by the patcher and switched by the options menu.
-- The options menu and the overlay live in a second range: game code that nothing can reach (library functions never called, found by `tools/re/deadcode.py` and checked in the emulator). The menu font is ours (`src/font.py`), loaded into VRAM while the menu is open (the VRAM it covers is saved and put back). The frozen frame is copied into the game's room background copy, which the game redraws every frame; on exit the game reloads the real background, as after the inventory.
+- The options menu, the overlay and the knife live outside the block: in game code that nothing can reach (library functions never called, found by `tools/re/deadcode.py` and checked in the emulator). The menu font is ours (`src/font.py`), loaded into VRAM while the menu is open (the VRAM it covers is saved and put back). The frozen frame is copied into the game's room background copy, which the game redraws every frame; on exit the game reloads the real background, as after the inventory.
 
 Source layout (`src/`):
 
 | File | Content |
 |---|---|
-| `hotkey.S` | boot, `config`, the three hooks |
+| `hotkey.S` | boot, `config`, the hooks |
 | `lib.S` | game state tests, GPU primitives, numbers |
-| `feat_menu_move.S`, `feat_quickslots.S`, `feat_overlay.S`, `feat_hud.S`, `feat_quickturn.S`, `feat_options.S` | one file per feature — reuse them freely |
+| `feat_menu_move.S`, `feat_quickslots.S`, `feat_overlay.S`, `feat_hud.S`, `feat_quickturn.S`, `feat_options.S`, `feat_reload.S`, `feat_doorskip.S`, `feat_quickknife.S`, `feat_knifemods.S` | one file per feature — reuse them freely |
 | `font.py` | the 5x7 font of the options menu |
 | `game.h` | what the mod uses of the game (names, fields, constants) |
 | `versions.py` | the addresses of each version + disc constants (`version.h` is generated from it) |

@@ -12,6 +12,16 @@ ORIG_BASE = 0x80010000
 NM = os.environ.get('NM', 'mips-linux-gnu-nm')
 
 
+# code outside the block, in unreachable game code: section, file, address,
+# room, first and last symbols of the code
+ZONES = [
+    ('.text2', 'hotkey2.bin', 'OPT_CODE', 'OPT_CODE_SIZE', 'opt_start', 'opt_code_end'),   # overlay, reload, menu
+    ('.text3', 'hotkey3.bin', 'QK_CODE', 'QK_CODE_SIZE', 'qk_start', 'qk_code_end'),       # quick knife
+    ('.text4', 'hotkey4.bin', 'KM_CODE', 'KM_CODE_SIZE', 'km_start', 'km_code_end'),       # knife power and speed
+    ('.text5', 'hotkey5.bin', 'MD_CODE', 'MD_CODE_SIZE', 'md_start', 'md_start'),          # lines and texts of the menu
+]
+
+
 def hooks(vid):
     """(call site, original instruction, our function) for a version"""
     a = VERSIONS[vid]['addr']
@@ -19,6 +29,10 @@ def hooks(vid):
         (a['SITE_HOOK'], jal(a['LOOP_NEXT']), 'hook'),         # main loop, after the pad read
         (a['SITE_GRID'], jal(a['F_GRID_DRAW']), 'draw_hook'),  # inventory item grid
         (a['SITE_FRAME'], jal(a['F_PAL_ANIM']), 'frame_hook'), # main loop, OT complete
+        (a['SITE_DOOR'], jal(a['F_DOOR_MODEL']), 'door_hook'),     # room change: door model load
+        (a['SITE_DOORWAIT'], jal(a['F_TASK_YIELD']), 'door_wait'), # room change: wait for the door animation
+        (a['SITE_KNIFE_HIT'], jal(a['F_HIT']), 'knife_hit'),       # knife slash: damage
+        (a['SITE_KNIFE_ANIM'], jal(a['F_SET_ANIM']), 'knife_anim'), # knife slash: animation
     ]
 
 
@@ -63,12 +77,13 @@ def build_exe(vid, d):
         off = site - HOOK_BASE
         assert struct.unpack_from('<I', new_image, off)[0] == orig, (vid, hex(site))
         struct.pack_into('<I', new_image, off, jal(syms[name]))
-    # the options menu, in game code that nothing can reach (feat_options.S)
+    # the other code ranges, in game code that nothing can reach
     a = v['addr']
-    code2 = open(p('hotkey2.bin'), 'rb').read()
-    assert len(code2) <= a['OPT_CODE_SIZE'], hex(len(code2))
-    off = a['OPT_CODE'] - HOOK_BASE
-    new_image[off:off + len(code2)] = code2
+    for _, name, addr, room, _, _ in ZONES:
+        code = open(p(name), 'rb').read()
+        assert len(code) <= a[room], (name, hex(len(code)))
+        off = a[addr] - HOOK_BASE
+        new_image[off:off + len(code)] = code
     new_hdr = bytearray(hdr)
     struct.pack_into('<IIII', new_hdr, 0x10, HOOK_BASE, gp0, HOOK_BASE, t_size)
     out = bytes(new_hdr) + bytes(new_image)

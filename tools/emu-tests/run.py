@@ -1,6 +1,7 @@
 """Run a s_hk.lua scenario in PCSX-Redux (replaces runhk.sh, works on Windows and Linux).
 
-usage: python tools/emu-tests/run.py <scenario> [last frame] [--ver fr|us|usds] [--state file.sstate]
+usage: python tools/emu-tests/run.py <scenario> [last frame] [--ver fr|us|usds] [--state file.sstate] [--tag name]
+(--tag: suffix of the output folder, to run a scenario several times at once)
 
 Needs build/<ver>/hotkey.elf, hotkey.bin and patched.cue (python src/build.py) and a save
 state build/dining_<ver>.sstate (fr: dining_jill.sstate, also in tools/emu-tests/*.gz).
@@ -75,6 +76,9 @@ def main():
     state = os.path.join(BUILD, 'dining_jill.sstate' if VER == 'fr' else 'dining_%s.sstate' % VER)
     if '--state' in args:
         i = args.index('--state'); state = os.path.abspath(args[i + 1]); del args[i:i + 2]
+    tag = ''
+    if '--tag' in args:
+        i = args.index('--tag'); tag = '_' + args[i + 1]; del args[i:i + 2]
     scen = args[0]
     last = args[1] if len(args) > 1 else '340'
     gz = os.path.join(HERE, os.path.basename(state) + '.gz')
@@ -83,9 +87,10 @@ def main():
             open(state, 'wb').write(f.read())
     s = symbols()
     jal = lambda a: '%08x' % (0x0C000000 | ((a >> 2) & 0x3FFFFFF))
-    outdir = os.path.join(BUILD, 'emu', scen if VER == 'fr' else VER + '_' + scen)
+    outdir = os.path.join(BUILD, 'emu', (scen if VER == 'fr' else VER + '_' + scen) + tag)
     sys.path.insert(0, os.path.join(ROOT, 'src'))
     from versions import VERSIONS
+    from build_patch import hooks, ZONES
     sites = VERSIONS[VER]['addr']
     os.makedirs(outdir, exist_ok=True)
     for f in os.listdir(outdir):               # emptied, not removed (may be a shell's cwd)
@@ -98,15 +103,18 @@ def main():
                HK_PICK='%08x' % s['st'], HK_BASE='%08x' % s['_start'],
                HK_SITE_HOOK='%08x' % sites['SITE_HOOK'], HK_SITE_GRID='%08x' % sites['SITE_GRID'],
                HK_SITE_FRAME='%08x' % sites['SITE_FRAME'], HK_VER=VER,
+               HK_SITES=' '.join('%08x:%s' % (site, jal(s[name])) for site, _, name in hooks(VER)),
+               HK_ORIG=' '.join('%08x:%08x' % (site, orig) for site, orig, _ in hooks(VER)),
+               HK_CONFIG='%08x' % s['config'], HK_AOT='%08x' % sites['DOOR_EVENTS'], HK_AOTEND='%08x' % sites['DOOR_EVENTS_END'], HK_DOORSITE='%08x' % sites['SITE_DOOR'],
                HK_INJECT=os.environ.get('HK_INJECT', os.path.join(BUILD, VER, 'hotkey.bin')),
-               HK_INJECT2=os.path.join(BUILD, VER, 'hotkey2.bin'), HK_BASE2='%08x' % s['opt_start'],
+               HK_ZONES='|'.join('%08x=%s' % (s[z[4]], os.path.join(BUILD, VER, z[1])) for z in ZONES), HK_QK='%08x' % s['qk'],
                HARNESS_OUT_DIR=outdir, HARNESS_OUT=outdir,
-               HARNESS_SCRIPT=os.path.join(HERE, 's_hk.lua'))
-    cmd = [emulator(), '-cli', '-stdout', '-interpreter', '-run',
+               HARNESS_SCRIPT=os.environ.get('HK_LUA', os.path.join(HERE, 's_hk.lua')))
+    cmd = [emulator(), '-cli', '-stdout'] + ([] if os.environ.get('HK_DYNAREC') else ['-interpreter']) + ['-run',
            '-iso', os.path.join(BUILD, VER, 'patched.cue'), '-dofile', os.path.join(HERE, 'harness.lua')]
     with open(outdir + '.emu.log', 'w') as log:
         try:
-            r = subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=300, cwd=HERE)
+            r = subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(os.environ.get('HK_TIMEOUT', '300')), cwd=HERE)
             print('exit', r.returncode)
         except subprocess.TimeoutExpired:
             print('timeout')

@@ -2,6 +2,28 @@
 
 *[English version](CHANGELOG.md)*
 
+## v1.3.0 — 2026-12-28
+
+### Nouveautés
+- **Couteau rapide** : **L1** donne un coup de couteau avec n'importe quelle arme en main (ou à mains nues), puis l'arme revient. **Bas** maintenu : coup bas. Il faut le couteau dans l'inventaire. Mêmes dégâts que le couteau du jeu.
+- **Saut de porte** : pas d'animation de porte entre deux salles, environ 2 secondes gagnées par porte. Le modèle et les sons de la porte ne sont plus chargés du tout.
+- **Deux réglages du couteau, éteints par défaut** car ils changent l'équilibre du jeu. Ils valent pour le couteau rapide et pour le vrai :
+  - **Dégâts du couteau x5** : un zombie tombe en deux coups au plus, souvent en un ;
+  - **Vitesse du couteau x2** : des coups deux fois plus rapides, et un zombie peut être touché de nouveau pendant qu'il recule.
+- **Menu d'options sur deux niveaux** : trois thèmes (armes et soins, écran, déplacements et inventaire), puis les options du thème. **Start** revient aux thèmes, puis au jeu. La page du patcheur suit les mêmes groupes.
+
+### Corrections
+- Les actions rapides (changement d'arme, soin, demi-tour, rechargement) sont refusées pendant qu'un zombie te tient.
+
+### Limites connues
+- Couteau rapide : le premier coup met le jeu en pause un instant (le couteau est lu sur le disque) ; le coup est muet avec une autre arme en main.
+- Les dégâts x5 valent pour tous les ennemis, boss compris.
+- Testé dans PCSX-Redux seulement (trois versions, Jill ; Chris pour le couteau). Pas testé sur console, ni avec Rebecca.
+
+### Développement
+- `feat_doorskip.S`, `feat_quickknife.S`, `feat_knifemods.S` ; les zones de code hors du bloc principal sont listées dans `build_patch.ZONES`.
+- `tools/re/deadcode.py` ne s'arrête plus au `break` des contrôles de division (il déclarait mort du code vivant ; les zones utilisées par le mod ne sont pas concernées).
+
 ## v1.2.0 — 2026-10-11
 
 ### Nouveautés

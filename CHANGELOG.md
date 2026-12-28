@@ -2,6 +2,28 @@
 
 *[Version française](CHANGELOG.fr.md)*
 
+## v1.3.0 — 2026-12-28
+
+### New
+- **Quick knife**: **L1** gives one knife slash with any weapon in hand (or bare hands), then your weapon comes back. Hold **Down** for a low slash. The knife must be in your inventory. Same damage as the game's knife.
+- **Door skip**: no door animation between two rooms, about 2 seconds saved per door. The door model and sounds are not loaded at all.
+- **Two knife settings, off by default** because they change the game's balance. They apply to the quick knife and to the real one:
+  - **Knife damage x5**: any zombie falls in two hits at most, often one;
+  - **Knife speed x2**: slashes twice as fast, and a zombie can be hit again while it is still reeling.
+- **Options menu on two levels**: three themes (weapons and healing, screen, moves and inventory), then the options of the theme. **Start** goes back to the themes, then to the game. The patcher page uses the same groups.
+
+### Fixed
+- Quick actions (weapon change, healing, quick turn, reload) are refused while a zombie holds you.
+
+### Known limits
+- Quick knife: the first slash pauses the game for a moment (the knife is read from the disc); the slash is silent with another weapon in hand.
+- Knife damage x5 applies to every enemy, bosses included.
+- Tested in PCSX-Redux only (three versions, Jill; Chris for the knife). Not tested on real hardware, nor with Rebecca.
+
+### Developer
+- `feat_doorskip.S`, `feat_quickknife.S`, `feat_knifemods.S`; code ranges outside the main block are listed in `build_patch.ZONES`.
+- `tools/re/deadcode.py` no longer stops at the `break` of division checks (it reported live code as dead; the ranges used by the mod are not affected).
+
 ## v1.2.0 — 2026-10-11
 
 ### New

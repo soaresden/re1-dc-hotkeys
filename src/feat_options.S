@@ -1,9 +1,11 @@
 /* Feature options: in game, hold Select for 5 seconds to pause the
    game and open the options menu over the last game frame:
-     Up / Down         choose a mod option
-     Cross, Left/Right switch it on / off
+     Up / Down         choose a line
+     Cross, Left/Right open a theme / switch an option on or off
      Start, Triangle,
-     Select            back to the game
+     Select            back: to the themes, then to the game
+   Two levels: page 0 lists the themes, pages 1.. the options of a theme.
+   The lines and texts are tables made by build.py (MENU), in .text5.
    The options are the bytes of `config` (the ones the patcher writes), so
    they apply at once. They are not saved: the patcher's choice comes back
    at the next boot.
@@ -24,7 +26,6 @@
    Needs: hook (input), frame_hook (drawing), lib.S */
 
 #define OPT_HOLD        (5 * GAME_FPS)  /* game frames with Select held: 5 seconds */
-#define OPT_COUNT       7               /* options listed: config bytes of opt_cfg (not this menu) */
 #define FONT_GLYPHS     42              /* len(src/font.py CHARS), checked by build.py */
 #define BG_COPY         0x801d10ec      /* room background copy, 320x240 */
 #define FONT_X          896             /* VRAM, 16-bit units */
@@ -42,8 +43,9 @@
 #define GP_SPRT8        0x74000000      /* 8x8 textured sprite */
 #define PAD_SELECT      0x0100
 #define OPT_X           58
-#define OPT_Y           44
+#define OPT_Y           80
 #define OPT_LINE        14
+#define OPT_THEME       0x80            /* opt_rows: opens page (low bits), else a config byte */
 
         .section .text2, "ax"
 
@@ -101,59 +103,88 @@ options_hook:
         li      $v0, 1
 3:      sb      $zero, ST_SELCNT($s0)
 7:      move    $v0, $zero
-8:      lw      $ra, 0x1c($sp)
+8:
+opt_hook_end:
+        lw      $ra, 0x1c($sp)
         lw      $s0, 0x18($sp)
         jr      $ra
         addiu   $sp, $sp, 0x20
 
+/* v0 = first row (opt_rows, opt_labels) of the current page, v1 = its row count,
+   t0 = page (0 = themes) */
+opt_page:
+        lui     $t0, %hi(st + ST_OPT)
+        lbu     $t0, %lo(st + ST_OPT)($t0)
+        lui     $v1, %hi(opt_pages)
+        addiu   $t0, $t0, -1
+        sll     $v0, $t0, 1
+        addu    $v1, $v1, $v0
+        lbu     $v0, %lo(opt_pages)($v1)
+        lbu     $v1, %lo(opt_pages + 1)($v1)
+        jr      $ra
+        nop
+
 /* menu open: pad (s0 = st, frame of options_hook) */
 opt_input:
-        lui     $t0, %hi(PAD_NEW)
-        lw      $t2, %lo(PAD_NEW)($t0)     /* newly pressed */
-        lbu     $t3, ST_OPTCUR($s0)
+        jal     opt_page
+        nop
+        lui     $t2, %hi(PAD_NEW)
+        lw      $t2, %lo(PAD_NEW)($t2)     /* newly pressed */
+        lbu     $t4, ST_OPTCUR($s0)
         andi    $t1, $t2, 0x1000           /* up */
         beqz    $t1, 1f
-        nop
-        addiu   $t3, $t3, OPT_COUNT - 1
+        move    $t3, $t4
+        addu    $t3, $t3, $v1
+        addiu   $t3, $t3, -1
 1:      andi    $t1, $t2, 0x4000           /* down */
         beqz    $t1, 2f
         nop
         addiu   $t3, $t3, 1
-2:      sltiu   $t1, $t3, OPT_COUNT        /* wrap */
+2:      sltu    $t1, $t3, $v1              /* wrap */
         bnez    $t1, 3f
         nop
-        addiu   $t3, $t3, -OPT_COUNT
-3:      lbu     $t1, ST_OPTCUR($s0)
-        sb      $t3, ST_OPTCUR($s0)
-        beq     $t1, $t3, 4f
-        nop
-        sw      $t2, 0x10($sp)
-        jal     opt_sound
+        subu    $t3, $t3, $v1
+3:      bne     $t3, $t4, 7f
         li      $a1, 5
-        lw      $t2, 0x10($sp)
-4:      andi    $t1, $t2, 0xa040           /* cross, left, right: switch */
+        andi    $t1, $t2, 0xa040           /* cross, left, right */
         beqz    $t1, 5f
+        lui     $t4, %hi(opt_rows)
+        addu    $t4, $t4, $v0
+        addu    $t4, $t4, $t3
+        lbu     $t4, %lo(opt_rows)($t4)
         nop
-        lbu     $t3, ST_OPTCUR($s0)
-        lui     $t4, %hi(opt_cfg)
-        addu    $t4, $t4, $t3
-        lbu     $t3, %lo(opt_cfg)($t4)     /* config byte of this line */
-        lui     $t4, %hi(config)
-        addiu   $t4, $t4, %lo(config)
-        addu    $t4, $t4, $t3
-        lbu     $t5, 0($t4)
-        sw      $t2, 0x10($sp)
-        xori    $t5, $t5, 1
-        sb      $t5, 0($t4)
-        jal     opt_sound
+        andi    $t1, $t4, OPT_THEME
+        beqz    $t1, 4f
         li      $a1, 6
-        lw      $t2, 0x10($sp)
+        andi    $t4, $t4, 0x7f             /* open the theme */
+        addiu   $t4, $t4, 1
+        sb      $t4, ST_OPT($s0)
+        b       7f
+        move    $t3, $zero
+4:      lui     $t1, %hi(config)           /* switch the option */
+        addiu   $t1, $t1, %lo(config)
+        addu    $t4, $t4, $t1
+        lbu     $t1, 0($t4)
+        nop
+        xori    $t1, $t1, 1
+        b       7f
+        sb      $t1, 0($t4)
 5:      andi    $t1, $t2, 0x0910           /* start, select, triangle: back */
-        beqz    $t1, 6f
+        beqz    $t1, 8f
         nop
-        jal     opt_close
+        beqz    $t0, 6f
+        li      $t1, 1                     /* to the themes, on the one we leave */
+        sb      $t1, ST_OPT($s0)
+        addiu   $t3, $t0, -1
+        b       7f
+        li      $a1, 4
+6:      jal     opt_close                  /* to the game */
         nop
-6:      b       8b
+        b       8f
+        nop
+7:      jal     opt_sound
+        sb      $t3, ST_OPTCUR($s0)
+8:      b       opt_hook_end
         li      $v0, 1
 
 /* a1 = menu sound (bank 3) */
@@ -214,7 +245,9 @@ opt_open:
         move    $a0, $zero
         JAL(F_DRAW_SYNC)
         li      $t1, 1
-        sb      $t1, ST_OPT($s0)
+        sb      $t1, ST_OPT($s0)           /* page 0 */
+        sb      $zero, ST_OPTCUR($s0)
+        sb      $zero, (ST_QK + QK_CHAR)($s0)     /* the knife kept in FONT_RAM is lost */
         sb      $zero, ST_SELCNT($s0)
         jal     opt_sound
         li      $a1, 6
@@ -325,10 +358,12 @@ font_expand:
    from frame_hook while the menu is open (s4 = scene OT, y bias set) */
         .globl options_draw
 options_draw:
-        addiu   $sp, $sp, -0x28
-        sw      $ra, 0x24($sp)
-        sw      $s0, 0x20($sp)
-        sw      $s1, 0x1c($sp)
+        addiu   $sp, $sp, -0x30
+        sw      $ra, 0x2c($sp)
+        sw      $s0, 0x28($sp)
+        sw      $s1, 0x24($sp)
+        sw      $s2, 0x20($sp)
+        sw      $s3, 0x1c($sp)
         /* black panel at 50 % (frozen frame still visible), drawn first */
         li      $t8, 160
         li      $t9, 120
@@ -342,45 +377,56 @@ options_draw:
         ori     $a0, $a0, (MODE_HALF & 0xffff)
         jal     put_mode
         li      $a2, Z_OV_BACK
-        /* title */
-        li      $a0, OPT_X
-        li      $a1, OPT_Y - 18
+        /* title: the mod, or the theme (label of the theme's line) */
+        jal     opt_page
+        nop
+        move    $s2, $v0                   /* s2 = row */
+        move    $s3, $v1                   /* s3 = rows left */
         lui     $a2, %hi(str_title)
+        beqz    $t0, 1f
         addiu   $a2, $a2, %lo(str_title)
+        lui     $a2, %hi(opt_labels - 4)
+        sll     $t0, $t0, 2
+        addu    $a2, $a2, $t0
+        lw      $a2, %lo(opt_labels - 4)($a2)
+1:      li      $a0, OPT_X
+        li      $a1, OPT_Y - 18
         lui     $a3, 0x0080
         jal     draw_text
         ori     $a3, $a3, 0x8080
-        /* the options */
-        move    $s0, $zero
-1:      sll     $t1, $s0, 4                /* s0 * 16 - s0 * 2 = s0 * OPT_LINE (14) */
-        sll     $t3, $s0, 1
-        subu    $t1, $t1, $t3
-        addiu   $s1, $t1, OPT_Y            /* s1 = y */
-        lui     $t4, %hi(st + ST_OPTCUR)
-        lbu     $t4, %lo(st + ST_OPTCUR)($t4)
-        lui     $a3, 0x0080                /* white */
-        bne     $t4, $s0, 2f
+        /* the lines */
+        li      $s1, OPT_Y                 /* s1 = y */
+        lui     $s0, %hi(st + ST_OPTCUR)
+        lbu     $s0, %lo(st + ST_OPTCUR)($s0)      /* s0 = 0 on the selected line */
+1:      lui     $a3, 0x0080                /* white */
+        bnez    $s0, 2f
         ori     $a3, $a3, 0x8080
-        lui     $a3, 0x0030                /* selected: yellow + cursor */
-        ori     $a3, $a3, 0x8080
-        sw      $a3, 0x10($sp)
         li      $a0, OPT_X - 10
         move    $a1, $s1
         lui     $a2, %hi(str_cursor)
-        jal     draw_text
         addiu   $a2, $a2, %lo(str_cursor)
-        lw      $a3, 0x10($sp)
+        lui     $a3, 0x0030                /* selected: yellow + cursor */
+        jal     draw_text
+        ori     $a3, $a3, 0x8080
+        lui     $a3, 0x0030
+        ori     $a3, $a3, 0x8080
 2:      lui     $a2, %hi(opt_labels)
-        sll     $t1, $s0, 2
+        sll     $t1, $s2, 2
         addu    $a2, $a2, $t1
         lw      $a2, %lo(opt_labels)($a2)
         li      $a0, OPT_X
         jal     draw_text
         move    $a1, $s1
-        /* on / off */
-        lui     $t1, %hi(opt_cfg)
-        addu    $t1, $t1, $s0
-        lbu     $t1, %lo(opt_cfg)($t1)
+        /* on / off, or > for a theme */
+        lui     $t1, %hi(opt_rows)
+        addu    $t1, $t1, $s2
+        lbu     $t1, %lo(opt_rows)($t1)
+        lui     $a2, %hi(str_cursor)
+        addiu   $a2, $a2, %lo(str_cursor)
+        andi    $t2, $t1, OPT_THEME
+        lui     $a3, 0x0080
+        bnez    $t2, 3f
+        ori     $a3, $a3, 0x8080
         lui     $t2, %hi(config)
         addu    $t1, $t1, $t2
         lbu     $t1, %lo(config)($t1)
@@ -396,13 +442,14 @@ options_draw:
 3:      li      $a0, 232
         jal     draw_text
         move    $a1, $s1
-        addiu   $s0, $s0, 1
-        sltiu   $t1, $s0, OPT_COUNT
-        bnez    $t1, 1b
-        nop
+        addiu   $s2, $s2, 1
+        addiu   $s0, $s0, -1
+        addiu   $s3, $s3, -1
+        bnez    $s3, 1b
+        addiu   $s1, $s1, OPT_LINE
         /* help line */
         li      $a0, OPT_X - 10
-        li      $a1, OPT_Y + OPT_COUNT * OPT_LINE + 8
+        li      $a1, OPT_Y + 5 * OPT_LINE + 8
         lui     $a2, %hi(str_help)
         addiu   $a2, $a2, %lo(str_help)
         lui     $a3, 0x0060
@@ -413,11 +460,13 @@ options_draw:
         ori     $a0, $a0, (MODE_FONT & 0xffff)
         jal     put_mode
         li      $a2, Z_HUD
-        lw      $ra, 0x24($sp)
-        lw      $s0, 0x20($sp)
-        lw      $s1, 0x1c($sp)
+        lw      $ra, 0x2c($sp)
+        lw      $s0, 0x28($sp)
+        lw      $s1, 0x24($sp)
+        lw      $s2, 0x20($sp)
+        lw      $s3, 0x1c($sp)
         jr      $ra
-        addiu   $sp, $sp, 0x28
+        addiu   $sp, $sp, 0x30
 
 /* a0 = x, a1 = y, a2 = glyph indices (0xff = end), a3 = colour (0xBBGGRR,
    0x80 = texture as is). 8x8 sprites at z = Z_HUD, 6 pixels apart */
@@ -478,18 +527,21 @@ opt_code_end:
 
 /* ------------------------------------------------------------------ */
         .balign 4
-opt_cfg:        .byte C_MENU_MOVE, C_QUICKSLOTS, C_OVERLAY, C_HUD_HP, C_HUD_AMMO, C_QUICKTURN, C_RELOAD, 0
 rect_frame:     .hword 0, 0, 320, 240
 rect_font:      .hword FONT_X, FONT_Y, FONT_W, FONT_H
 rect_clut:      .hword CLUT_X, FONT_Y, 16, 1
 font_clut:      .hword 0x0000, 0x7fff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 opt_panel:                                 /* relative to (160, 120) */
-        .byte   -112,-104,  112,-104,  -112,84,  112,84
+        .byte   -112,-72,  112,-72,  -112,54,  112,54
         .balign 4
-#include "strings.inc"
 font_1bpp:
 #include "font.inc"
         .balign 4
         .globl opt_end
 opt_end:
+/* fifth range (.text5), at MD_CODE: lines and texts of the menu, no code */
+        .section .text5, "a"
+        .globl md_start
+md_start:
+#include "strings.inc"
         .section .text

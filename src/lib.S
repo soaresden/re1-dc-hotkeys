@@ -91,8 +91,9 @@ can_act:
         bnez    $t6, 9f
         nop
         SAMEHI(G_FLAGS, PLAYER)
-        lbu     $t6, %lo(P_ROUTINE)($t8)   /* player routine: 0 = normal */
-        bnez    $t6, 9f
+        lhu     $t6, %lo(P_STATE)($t8)     /* player state 1 (2: hurt, 5: grabbed), routine 0: normal */
+        li      $t9, 1
+        bne     $t6, $t9, 9f
         nop
         lbu     $t6, %lo(P_SUBSTATE)($t8)  /* sub-state: idle / walking / turning */
         sltiu   $t6, $t6, 9

@@ -12,16 +12,23 @@
      F_PLAY_SE       (bank, sound, 0)
      F_SET_ANIM      player animation
      F_TASK_START    (slot, entry)    F_TASK_EXIT ()    F_TASK_SUSPEND (slot)    F_TASK_RESUME (slot)
+     F_TASK_YIELD    (frames)         F_DOOR_MODEL ()  load the door model, called at SITE_DOOR
      F_HEAL          "use" for items 0x41..0x4B, item id in MENU_WORK + MW_ITEM
      F_COMPACT       compact the inventory
+     F_TARGET        () -> 1 if an enemy is in sight, stored in the current object
+     F_TURN          (position, angle per frame): the current object turns towards it
+     F_MODEL_PACKETS (bone + 12, buffer): GPU packets of the model of a bone
+     F_HIT           (weapon) player attack: finds the enemy hit, damage, reaction; 1 = hit
      F_OT_LINK       (prim, OT descriptor, z, words) -> next packet
      MENU_TASK, GAME_TASK   task entries (inventory, game)
    data
+     KNIFE_DAMAGE    knife damage per enemy type, halfwords 120 bytes apart (3 modes x 20 types)
      COND_COLOURS    RGB per condition level 0..3 (red, orange, yellow, green)
      SLOT_XY         inventory cell (x, y) pairs, cell n at (n + 4) * 4
      PKT_PTR         packet pointer          MENU_OFS     menu screen offset x (y at +6)
      MENU_WORK       inventory work bytes    INV_PTR      active inventory pointer
      ICON_CACHE      icon cache slot per inventory slot
+     DOOR_EVENTS     room events, 12 bytes each: type (1 = door), flags, ..., +8 record (tests only)
      PAD             raw pad: +0 held, +4 newly pressed, +8, +0xC
      + the COMMON ones of versions.py (GFLAGS, PLAYER, ...) */
 #include "version.h"
@@ -102,10 +109,12 @@
 #define ST_LOCK         3
 #define ST_YBIAS        4               /* halfword: y added to our primitives (frame_hook) */
 #define ST_MENU         6               /* TASK_PC_RESUME: frames left since the grid was drawn */
+#define ST_DOOR         7               /* a door is being skipped (feat_doorskip.S) */
 #define ST_OPT          8               /* options menu open */
 #define ST_OPTCUR       9               /* options menu: selected line */
 #define ST_SELCNT       10              /* frames with Select held */
 #define ST_OPTLOCK      11              /* options menu just closed: pad hidden until released */
+#define ST_QK           12              /* quick knife: see feat_quickknife.S */
 
 /* config byte numbers (the patcher writes the bytes at _start + 8 + n) */
 #define C_MENU_MOVE     0
@@ -116,3 +125,8 @@
 #define C_QUICKTURN     5
 #define C_OPTIONS       6
 #define C_RELOAD        7
+#define C_DOORSKIP      8
+#define C_QUICKKNIFE    9
+#define C_KNIFEPOWER    10
+#define C_KNIFESPEED    11
+#define CONFIG_SIZE     12              /* bytes reserved */

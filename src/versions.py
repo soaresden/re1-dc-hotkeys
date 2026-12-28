@@ -28,8 +28,11 @@ VERSIONS = {
             'INV_PTR': 0x800bb108, 'ICON_CACHE': 0x800bb1e8, 'PAD': 0x800cfc04,
             'F_LOAD_IMAGE': 0x800643a4, 'F_STORE_IMAGE': 0x80064408, 'F_DRAW_SYNC': 0x800640e0,
             'F_BG_RELOAD': 0x80017a4c,
+            'SITE_DOOR': 0x8002b1c8, 'SITE_DOORWAIT': 0x8002b348, 'F_DOOR_MODEL': 0x80059078, 'F_TASK_YIELD': 0x800375c0, 'DOOR_EVENTS': 0x800b9260, 'DOOR_EVENTS_END': 0x800b8fd8,
             # unreachable game code (tools/re/deadcode.py, checked in PCSX-Redux)
             'OPT_CODE': 0x8008749c, 'OPT_CODE_SIZE': 3196, 'VRAM_SAVE': 0x800142f8, 'FONT_RAM': 0x800628a0,
+            'SITE_KNIFE_HIT': 0x800426b8, 'SITE_KNIFE_ANIM': 0x80042738, 'F_HIT': 0x80011edc, 'KNIFE_DAMAGE': 0x8008b98a, 'KM_CODE': 0x80064e54, 'KM_CODE_SIZE': 408, 'MD_CODE': 0x80065044, 'MD_CODE_SIZE': 536,
+            'QK_CODE': 0x8005cb3c, 'QK_CODE_SIZE': 1468, 'F_TARGET': 0x8003e314, 'F_TURN': 0x8005d7e8, 'F_MODEL_PACKETS': 0x80069d28,
         },
     },
     'us': {
@@ -53,7 +56,10 @@ VERSIONS = {
             'INV_PTR': 0x800ba008, 'ICON_CACHE': 0x800ba0e8, 'PAD': 0x800cf844,
             'F_LOAD_IMAGE': 0x80063520, 'F_STORE_IMAGE': 0x80063584, 'F_DRAW_SYNC': 0x8006325c,
             'F_BG_RELOAD': 0x80017c2c,
+            'SITE_DOOR': 0x8002a604, 'SITE_DOORWAIT': 0x8002a774, 'F_DOOR_MODEL': 0x80057a04, 'F_TASK_YIELD': 0x800366d8, 'DOOR_EVENTS': 0x800b8160, 'DOOR_EVENTS_END': 0x800b7ed8,
             'OPT_CODE': 0x8008674c, 'OPT_CODE_SIZE': 3196, 'VRAM_SAVE': 0x800144f8, 'FONT_RAM': 0x80061a1c,
+            'SITE_KNIFE_HIT': 0x80041350, 'SITE_KNIFE_ANIM': 0x800413d0, 'F_HIT': 0x800120e8, 'KNIFE_DAMAGE': 0x8008ac3a, 'KM_CODE': 0x80063fd0, 'KM_CODE_SIZE': 408, 'MD_CODE': 0x800641c0, 'MD_CODE_SIZE': 536,
+            'QK_CODE': 0x8005b45c, 'QK_CODE_SIZE': 1464, 'F_TARGET': 0x8003d008, 'F_TURN': 0x8005c108, 'F_MODEL_PACKETS': 0x80068ec8,
         },
     },
     'usds': {
@@ -82,7 +88,10 @@ VERSIONS = {
             'INV_PTR': 0x800be8f0, 'ICON_CACHE': 0x800be9d0, 'PAD': 0x800cf844,
             'F_LOAD_IMAGE': 0x80065434, 'F_STORE_IMAGE': 0x80065498, 'F_DRAW_SYNC': 0x80065170,
             'F_BG_RELOAD': 0x80017744,
+            'SITE_DOOR': 0x8002b11c, 'SITE_DOORWAIT': 0x8002b29c, 'F_DOOR_MODEL': 0x8005a224, 'F_TASK_YIELD': 0x80037508, 'DOOR_EVENTS': 0x800bc728, 'DOOR_EVENTS_END': 0x800bc4a0,
             'OPT_CODE': 0x8008899c, 'OPT_CODE_SIZE': 3196, 'VRAM_SAVE': 0x80014360, 'FONT_RAM': 0x80063930,
+            'SITE_KNIFE_HIT': 0x800436f4, 'SITE_KNIFE_ANIM': 0x80043780, 'F_HIT': 0x80011f44, 'KNIFE_DAMAGE': 0x8008fa0a, 'KM_CODE': 0x80065ee4, 'KM_CODE_SIZE': 408, 'MD_CODE': 0x800660d4, 'MD_CODE_SIZE': 536,
+            'QK_CODE': 0x8005dcf0, 'QK_CODE_SIZE': 1468, 'F_TARGET': 0x8003f25c, 'F_TURN': 0x8005e99c, 'F_MODEL_PACKETS': 0x8006adb8,
         },
     },
 }
@@ -90,6 +99,7 @@ VERSIONS = {
 # same address in every version found so far
 COMMON = {
     'GFLAGS': 0x800c3000,      # +0 flags, +4 flags 2, +0x10 frame index
+    'FRAME_DIV': 0x800c301c,   # 0: the main loop runs every vsync (doors), 2: every other one
     'PLAYER': 0x800c5124,      # player object (fields: P_* in game.h)
     'DOOR_FLAG': 0x800c845b,   # 1 during doors; +1: y offset 0 / 240
     'MAP_PAD': 0x800c8680,     # mapped pad: +0 held, +2 pressed

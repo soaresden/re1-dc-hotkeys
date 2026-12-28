@@ -11,7 +11,7 @@ Versions prises en charge : France (SLES-00970), USA (SLUS-00551), USA Dual Shoc
 
 Tout se passe dans le navigateur, rien n'est envoyé. Le patcheur ne contient aucune donnée du jeu : il lit l'exécutable sur ton image. Il accepte aussi un `.chd` : il en lit seulement les blocs de l'exécutable et produit le `.ppf` (au nom du `.chd`) à poser à côté pour DuckStation.
 
-**Patchs tout faits** (toutes les options), dans `patch/` : un `.xdelta` par version (xdelta3, Delta Patcher…), à appliquer sur le BIN d'origine (SHA1 dans le README).
+**Patchs tout faits** (options par défaut : tout sauf les deux réglages du couteau), dans `patch/` : un `.xdelta` par version (xdelta3, Delta Patcher…), à appliquer sur le BIN d'origine (SHA1 dans le README).
 
 ## Les options
 
@@ -50,7 +50,13 @@ Pendant que L2 est maintenu, la croix ne fait plus bouger le perso.
 
 **Rechargement rapide** : **R1 + Rond** remplit l'arme équipée jusqu'à sa capacité (Beretta 15, fusil à pompe, Colt et bazooka 6) en prenant dans les munitions de ce type portées ; une pile vide disparaît et l'inventaire se tasse, comme après une combinaison.
 
-**Menu d'options en jeu** : maintiens **Select** 5 secondes. Le jeu se fige sur sa dernière image ; **Haut / Bas** pour choisir, **Croix** (ou Gauche / Droite) pour activer / désactiver, **Start** pour revenir au jeu. Les changements valent jusqu'à l'extinction (le choix du patcheur revient au démarrage suivant).
+**Couteau rapide** : **L1** donne un coup de couteau avec n'importe quelle arme en main, puis l'arme revient (**Bas** maintenu : coup bas). Il faut le couteau dans l'inventaire.
+
+**Saut de porte** : pas d'animation (ni de bruit) de porte entre deux salles.
+
+**Dégâts du couteau x5** et **vitesse du couteau x2** : éteints par défaut, valables aussi pour le vrai couteau.
+
+**Menu d'options en jeu** : maintiens **Select** 5 secondes. Le jeu se fige sur sa dernière image ; **Haut / Bas** pour choisir, **Croix** pour ouvrir un thème, puis activer / désactiver ses options, **Start** pour revenir aux thèmes, puis au jeu. Les changements valent jusqu'à l'extinction (le choix du patcheur revient au démarrage suivant).
 
 ## Limites
 

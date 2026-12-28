@@ -21,18 +21,17 @@ at(12, function(a, n)
     local f = io.open(os.getenv('HK_INJECT'), 'rb'); local data = f:read('*a'); f:close()
     local base = tonumber(os.getenv('HK_BASE') or '8000f800', 16)
     for i = 1, #data do a.w8(base + i - 1, data:byte(i)) end
-    a.w32(tonumber(os.getenv('HK_SITE_HOOK'), 16), tonumber(os.getenv('HK_JAL'), 16))
-    a.w32(tonumber(os.getenv('HK_SITE_GRID'), 16), tonumber(os.getenv('HK_DRAWJAL'), 16))
-    a.w32(tonumber(os.getenv('HK_SITE_FRAME'), 16), tonumber(os.getenv('HK_FRAMEJAL'), 16))
-    if (os.getenv('HK_INJECT2') or '') ~= '' then
-      local f2 = io.open(os.getenv('HK_INJECT2'), 'rb'); local d2 = f2:read('*a'); f2:close()
-      local b2 = tonumber(os.getenv('HK_BASE2'), 16)
+    for site, ins in os.getenv('HK_SITES'):gmatch('(%x+):(%x+)') do a.w32(tonumber(site, 16), tonumber(ins, 16)) end
+    for addr, file in os.getenv('HK_ZONES'):gmatch('(%x+)=([^|]+)') do
+      local f2 = io.open(file, 'rb'); local d2 = f2:read('*a'); f2:close()
+      local b2 = tonumber(addr, 16)
       for i = 1, #d2 do a.w8(b2 + i - 1, d2:byte(i)) end
     end
     a.L('INJECTED '..#data)
   end
 end)
 at(40, function(a, n)
+  if SCEN == 'doors' then return end
   PCSX.settings.emulator.Debug.Debug = true
   bps[1] = PCSX.addBreakpoint(tonumber(os.getenv('HK_HOOK'),16), 'Exec', 4, 'hook', function() HITS.hook = HITS.hook + 1 end)
   bps[2] = PCSX.addBreakpoint(tonumber(os.getenv('HK_SITE_HOOK'), 16), 'Exec', 4, 'call', function() HITS.call = HITS.call + 1 end)
@@ -218,6 +217,18 @@ if SCEN == 'items' then
     at(f, function(a, n) a.press(a.B.TRIANGLE, 4) end) f = f + 30
   end
 end
+if SCEN == 'optmenu' then
+  -- options menu, two levels: every theme opened, options switched in two of them, back to the game
+  local C = tonumber(os.getenv('HK_CONFIG'), 16)
+  local function cfg(a, tag) local s = '' for i = 0, 11 do s = s .. a.r8(C + i) end a.L(tag .. ' ' .. s) end
+  at(60, function(a, n) cfg(a, 'START') a.press(a.B.SELECT, 340) end)
+  local keys = {'=1themes', 'CROSS', '=2weapons', 'UP', 'CROSS', 'UP', 'CROSS', '=3knife', 'TRIANGLE', '=4back', 'DOWN', 'CROSS', '=5screen',
+                'START', 'DOWN', 'RIGHT', '=6moves', 'DOWN', 'CROSS', '=7doors', 'SELECT', 'DOWN', '=8wrap', 'START'}
+  for i, k in ipairs(keys) do
+    at(430 + i * 12, function(a, n) if k:sub(1, 1) == '=' then a.shot('m' .. k:sub(2)) cfg(a, k) else a.press(a.B[k], 4) end end)
+  end
+  at(860, function(a, n) a.shot('m9game') cfg(a, 'END') a.L(string.format('back t0=%04x t1=%04x', a.r16(0x801fec24), a.r16(0x801feca4))) a.quit() end)
+end
 if SCEN == 'opts' then
   -- in-game options menu: hold Select, switch "quick slots" off, back to the game
   local CFG = tonumber(os.getenv('HK_BASE'), 16) + 8
@@ -228,10 +239,11 @@ if SCEN == 'opts' then
   at(60, function(a, n) info(a, n, 'START') a.press(a.B.SELECT, 340) end)
   at(240, function(a, n) info(a, n, 'NOT_YET') end)
   at(410, function(a, n) info(a, n, 'OPEN') a.shot('o_menu') a.vram('o_menu') end)
-  at(450, function(a, n) a.press(a.B.DOWN, 4) end)
-  at(470, function(a, n) a.press(a.B.CROSS, 4) end)
+  at(440, function(a, n) a.press(a.B.CROSS, 4) end)             -- first theme, first option
+  at(465, function(a, n) a.press(a.B.CROSS, 4) end)
   at(490, function(a, n) info(a, n, 'SWITCHED') a.shot('o_switched') end)
-  at(510, function(a, n) a.press(a.B.START, 4) end)
+  at(505, function(a, n) a.press(a.B.START, 4) end)
+  at(520, function(a, n) a.press(a.B.START, 4) end)
   at(600, function(a, n) info(a, n, 'CLOSED') a.shot('o_after') a.vram('o_after') end)
   at(610, function(a, n) a.press(a.B.L2, 30) end)
   at(616, function(a, n) a.press(a.B.DOWN, 6) end)
@@ -247,6 +259,142 @@ if SCEN == 'dbg' then
   end)
   for k = 20, 160, 10 do at(k, function(a, n) a.L(string.format('D F%d fh=%d hd=%d t0=%04x t1=%04x e0=%08x cab00=%04x jal=%08x', n, C.fh, C.hd, a.r16(0x801fec24), a.r16(0x801feca4), a.r32(0x801fec28), a.r16(0x800cab00), a.r32(0x80032740))) end) end
   at(100, function(a, n) a.press(a.B.L2, 10) end)
+end
+if SCEN == 'doors' then
+  -- chain of doors picked at random (SEED), as the door event does it; SKIP=0: option off.
+  -- one line per room change: frames until the player has control again, player state, tasks
+  local CFG, AOT = tonumber(os.getenv('HK_CONFIG'), 16), tonumber(os.getenv('HK_AOT'), 16)
+  local seed, max = tonumber(os.getenv('SEED') or '1'), tonumber(os.getenv('DOORS') or '8')
+  local t0, count, from, free, idle, seen, door = nil, 0, 0, 0, 0, {}, ''
+  local function rnd(k) seed = (seed * 1103515245 + 12345) % 2147483648; return math.floor(seed / 65536) % k end
+  local function room(a) return a.r8(0x800c8660) * 256 + a.r8(0x800c8661) end
+  T0 = os.time()
+  if os.getenv('PURE') then at(14, function(a, n)      -- the game without the mod
+    for site, ins in os.getenv('HK_ORIG'):gmatch('(%x+):(%x+)') do a.w32(tonumber(site, 16), tonumber(ins, 16)) end end) end
+  at(20, function(a, n)
+    local t = '' for site in os.getenv('HK_SITES'):gmatch('(%x+):') do t = t .. string.format(' %08x', a.r32(tonumber(site, 16))) end
+    a.L('SITES' .. t .. string.format(' block=%08x', a.r32(0x8000e800)))
+    if (os.getenv('HK_INJECT') or '') ~= '' then a.w8(CFG + 8, tonumber(os.getenv('SKIP') or '1')) end
+  end)
+  if os.getenv('CLOSEMENU') then at(30, function(a, n) a.press(a.B.START, 6) end) end    -- state saved in the inventory (dining_chris)
+  local pausedAt
+  EACH = function(a, n)
+    if n < 60 then return end
+    if pausedAt then if n == pausedAt + 100 then a.quit() end return end   -- the state is written in the background
+    a.w8(0x800c51ac, 96)                                     -- the zombies must not end the walk
+    if t0 then
+      if a.r8(0x800c845b) == 0 then
+        a.L(string.format('DOOR %d %03x -> %03x type %s %d frames w=%d hp=%d div=%d flags=%08x st_door=%d', count, from, room(a), door, n - t0,
+          a.r8(0x800c5126), a.r16(0x800c51ac), a.r8(0x800c301c), a.r32(0x800c3000), a.r8(HKT + 7)))
+        seen[room(a)] = (seen[room(a)] or 0) + 1
+        t0, free, idle = nil, 0, 0
+      elseif n - t0 == 1500 then a.L(string.format('STUCK %03x', from)) a.shot('stuck') a.quit() end
+      return
+    end
+    -- in control (or in a cutscene: wait up to 20 s, pressing Cross) for 40 frames
+    if bit.band(a.r16(0x800cab00), 0x0100) ~= 0 and a.r8(0x800c51a8) == 1 and a.r16(0x801feca4) == 0 then free = free + 1 else free, idle = 0, idle + 1 end
+    if free == 0 and idle % 40 == 1 then a.press(a.B.CROSS, 4) end
+    if idle == 1200 then a.L(string.format('EVENT room %03x cab00=%04x st=%02x t1=%04x', room(a), a.r16(0x800cab00), a.r8(0x800c51a8), a.r16(0x801feca4))) a.shot('event') a.quit() end
+    if os.getenv('KNIFE') == '1' and free == 5 and not cut then cut = n a.press(a.B.L1, 6) end          -- a quick slash in every room
+    local READY = os.getenv('KNIFE') and 75 or 40        -- the slash must be over
+    if cut and free == READY then a.L(string.format('SLASH %03x in %d frames w%d frames %08x', room(a), n - cut, a.r8(0x800c5126), a.r32(0x800c5280))) end
+    if free == READY then
+      cut = nil
+      a.shot(string.format('r%02d_%03x', count, room(a)))
+      if os.time() - T0 >= tonumber(os.getenv('MAXT') or '9999') then a.save('next') a.L('PAUSED') pausedAt = n return end   -- resume with --state
+      if count >= max then a.L('DONE') a.quit() return end
+      local d = {}
+      local last = a.r32(tonumber(os.getenv('HK_AOTEND'), 16))        -- entries after it are the previous room's
+      for e = AOT, last, 12 do if a.r8(e) == 1 then
+        local r = a.r32(e + 8)
+        local to = a.r8(r + 13) if to < 32 then to = a.r8(0x800c8660) * 256 + to else to = (math.floor(to / 32) - 1) * 256 + to % 32 end
+        if (to ~= 0x006 or room(a) ~= 0x005) and (to ~= 0x010 or os.getenv('TO')) then d[#d + 1] = {r, seen[to] or 0} end   -- 006 from 005: story scene; 010: never opens at this point, original game too
+      end end
+      table.sort(d, function(x, y) return x[2] < y[2] or x[2] == y[2] and x[1] < y[1] end)
+      local m = 0 for _, x in ipairs(d) do if x[2] == d[1][2] then m = m + 1 end end       -- least visited rooms first
+      if #d == 0 then a.L('NODOOR') a.quit() return end
+      local r = d[rnd(m) + 1][1]
+      door = string.format('%02x%02x%02x/%02x', a.r8(r + 8), a.r8(r + 9), a.r8(r + 10), a.r8(r + 11))
+      for _, x in ipairs(d) do if a.r8(x[1] + 13) == tonumber(os.getenv('TO') or '-1') then r = x[1] end end   -- TO: this door if there is one
+      count, from, t0 = count + 1, room(a), n
+
+      a.L(string.format('TRY %d %03x rec=%08x to=%02x type %s events=%d frame=%d t=%ds', count, from, r, a.r8(r + 13), door, #d, n, os.time() - T0))
+      a.w8(0x800cab00, 0) a.w8(0x800cab01, 0) a.w32(0x800caafc, r) a.w8(0x800c845b, 1)
+      a.w32(0x800c3000, bit.bor(a.r32(0x800c3000), 0x02000000))
+    end
+  end
+end
+if SCEN == 'knife' then
+  -- quick knife: Beretta in hand (L2 + down), first enemy put next to the player (DX, DZ; ANG = player angle),
+  -- L1 at 180 (loads the knife file), again at 480 and 560, then a normal shot at 660.
+  -- LOW=1: with down held. CHRIS=1: Beretta put in slot 3 (Chris has the spray and the knife). OPT=1: options menu opened and closed at 330.
+  -- HAND=1: the knife itself in hand (L2 + up).
+  -- INV=1: Start pressed during the 2nd slash. BITE=1: player hurt state during the 2nd slash. SHOTS=1
+  local Z, QK = 0x800c52a4, tonumber(os.getenv('HK_QK'), 16)
+  local function s16(v) if v > 32767 then return v - 65536 end return v end
+  local function num(k, d) return tonumber(os.getenv(k) or d) end
+  local last = ''
+  local function enemies(a) local r = '' for e = 0, 3 do r = r .. ' ' .. a.r16(Z + e * 0x18c + 0x88) end return r end
+  local function bring(a)
+    if not os.getenv('NOBRING') then
+      local px, pz = s16(a.r16(0x800c5158)), s16(a.r16(0x800c5160))
+      for _, o in ipairs{0x34, 0x6c} do a.w32(Z + o, px + num('DX', 1300)) end
+      for _, o in ipairs{0x3c, 0x70} do a.w32(Z + o, pz + num('DZ', 0)) end
+    end
+    if os.getenv('ANG') then local g = num('ANG'); a.w8(0x800c5198, g % 256) a.w8(0x800c5199, math.floor(g / 256)) end
+  end
+  local function slash(a) if os.getenv('LOW') then a.press(a.B.DOWN, 10) end a.press(a.B.L1, 6) end
+  local function knife(a) return string.format('w%d frames %08x anims %08x model %08x', a.r8(0x800c5126), a.r32(0x800c5280), a.r32(0x800c5284), a.r32(a.r32(0x800c51bc) + 14 * 124 + 20)) end
+  at(20, function(a, n) local c = tonumber(os.getenv('HK_CONFIG'), 16)        -- POWER=1, SPEED=1: knife options
+    if os.getenv('POWER') then a.w8(c + 10, 1) end if os.getenv('SPEED') then a.w8(c + 11, 1) end end)
+  if os.getenv('CLOSEMENU') then at(30, function(a, n) a.press(a.B.START, 6) end) end
+  if os.getenv('CHRIS') then at(150, function(a, n) a.w8(0x800c8788, 2) a.w8(0x800c8789, 15) end) end
+  local T = os.getenv('CLOSEMENU') and 120 or 0
+  at(60 + T, function(a, n) a.press(a.B.L2, 20) end)
+  at(64 + T, function(a, n) a.press(os.getenv('CHRIS') and a.B.LEFT or os.getenv('HAND') and a.B.UP or a.B.DOWN, 6) end)
+  at(170 + T, function(a, n) a.shot('armed') a.L(string.format('ROOM %x%02x char %d inv %02x%02x %02x%02x enemies%s', a.r8(0x800c8660), a.r8(0x800c8661), a.r8(0x800c5125) % 4, a.r8(0x800c8784), a.r8(0x800c8785), a.r8(0x800c8786), a.r8(0x800c8787), enemies(a))) a.L('ARMED ' .. knife(a)) bring(a) end)
+  at(180 + T, function(a, n) slash(a) end)
+  if os.getenv('OPT') then
+    at(330 + T, function(a, n) a.press(a.B.SELECT, 320) end)
+    at(690 + T, function(a, n) a.shot('menu') a.press(a.B.START, 6) end)
+    T2 = 440
+  else T2 = 0 end
+  T2 = T2 + T
+  at(478 + T2, function(a, n) a.L('CACHED ' .. knife(a)) bring(a) a.shot('before') end)
+  at(480 + T2, function(a, n) slash(a) end)
+  if os.getenv('INV') then at(492 + T2, function(a, n) a.press(a.B.START, 6) end) end
+  if os.getenv('BITE') then at(492 + T2, function(a, n) a.w32(0x800c51a8, 0x0002) end) end
+  at(558 + T2, function(a, n) bring(a) end)
+  at(560 + T2, function(a, n) slash(a) end)
+  at(640 + T2, function(a, n) a.shot('back') a.L('BACK ' .. knife(a) .. ' ammo ' .. a.r8(0x800c8787)) end)
+  at(660 + T2, function(a, n) a.press(a.B.R1, 60) end)
+  at(695 + T2, function(a, n) a.press(a.B.CROSS, 8) end)
+  at(702 + T2, function(a, n) a.shot('fire') end)
+  at(740 + T2, function(a, n) a.shot('last') a.L('SHOT_DONE ' .. knife(a) .. ' ammo ' .. a.r8(0x800c8787)) a.quit() end)
+  if os.getenv('EHP') then at(171 + T, function(a, n) a.w8(Z + 0x88, tonumber(os.getenv('EHP')) % 256) a.w8(Z + 0x89, math.floor(tonumber(os.getenv('EHP')) / 256)) end) end
+  -- MASH=k: from 480, L1 every k frames (REAL=1: R1 held, Cross every k frames), the enemy staying close; stops at 740
+  if os.getenv('MASH') then
+    local k = tonumber(os.getenv('MASH'))
+    for _, f in ipairs{558, 560, 640, 660, 695, 702} do at(f + T2, nil) end
+    at(480 + T2, nil)
+    if os.getenv('REAL') then at(440 + T2, function(a, n) a.press(a.B.R1, 300) end) end
+    for f = 480, 720, k do at(f + T2, function(a, n) bring(a) a.press(os.getenv('REAL') and a.B.CROSS or a.B.L1, 4) end) end
+  end
+  EACH = function(a, n)
+    if n < 60 then return end
+    a.w8(0x800c51ac, 96)
+    -- AWAKE=1: the enemy can be aimed at (byte 0, bits 0xE0; not set for the sleeping zombies of room 00e)
+    if os.getenv('AWAKE') and n > 172 then a.w8(Z, 0xe1) end
+    -- PIN=dist: the enemy stays at that distance (x) from 540 to 720
+    if os.getenv('PIN') and n >= 540 and n <= 720 then for _, o in ipairs{0x34, 0x6c} do a.w32(Z + o, s16(a.r16(0x800c5158)) + num('PIN')) end end
+    -- FREE=1: the enemy never ignores the 2nd slash (as if its protection had ended just before), until it is hit
+    if os.getenv('FREE') and n >= 525 and n <= 640 then
+      HP0 = HP0 or a.r16(Z + 0x88) if a.r16(Z + 0x88) == HP0 then a.w8(Z + 0x8a, 0) end end
+    local s = string.format('st %02x/%02x/%02x a%03x p%02x w%d anim %d t0 %02x t1 %02x qk %02x%02x%02x%02x z %d:%02x:%02x hit %02x d %d,%d e0 %02x ehp%s', a.r8(0x800c51a8), a.r8(0x800c51a9), a.r8(0x800c51aa), a.r16(0x800c5198), a.r8(0x800c5124), a.r8(0x800c5126), a.r8(0x800c51e1),
+      a.r16(0x801fec24), a.r16(0x801feca4), a.r8(QK), a.r8(QK + 1), a.r8(QK + 2), a.r8(QK + 3), a.r8(Z + 1), a.r8(Z + 0x84), a.r8(Z + 0x8a), a.r8(0x800c529a), s16(a.r16(Z + 0x34)) - s16(a.r16(0x800c5158)), s16(a.r16(Z + 0x3c)) - s16(a.r16(0x800c5160)), a.r8(Z), enemies(a))
+    if s ~= last then a.L('F' .. n .. ' ' .. s) last = s end
+    if os.getenv('SHOTS') and n >= 482 + T2 and n <= 522 + T2 and n % 6 == 0 then a.shot('s' .. (n - T2)) end
+  end
 end
 if SCEN == 'door' then
   at(60, function(a, n) a.press(a.B.UP, 50) end)
@@ -411,6 +559,7 @@ local LAST = tonumber(os.getenv('HK_LAST') or '340')
 return { step = function(n, a)
   FR = n
   if steps[n] then steps[n](a, n) end
+  if EACH then EACH(a, n) return end
   if n >= 55 and n <= LAST and (n % 2 == 0) then st(a, n, 'S') end
   if n == LAST then a.quit() end
 end }

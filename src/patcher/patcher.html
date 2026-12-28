@@ -41,7 +41,10 @@
   .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
   .versions { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
   label.feat { display: flex; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); cursor: pointer; }
-  label.feat:first-of-type { border-top: 0; }
+  #features h3 { font-size: 16px; margin: 18px 0 4px; color: var(--accent); }
+  #features h3:first-child { margin-top: 0; }
+  h3 + label.feat { border-top: 0; }
+  label.feat { margin-left: 14px; }
   label.feat input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
   .feat b { display: block; }
   .feat span { color: var(--muted); font-size: 14px; }
@@ -121,6 +124,7 @@
       dlBin: 'Download the patched .bin (+ .cue)', dlPpf: 'Download a .ppf',
       note: 'The <b>.ppf</b> is for DuckStation (“Apply Image Patches” in the console settings): put it next to the original image (.bin or .chd) with the same file name — the patcher names it after your file. From a .chd, only the .ppf can be made.',
       footer: 'The patch only changes the game executable, not the textures.',
+      groups: ['Weapons and healing', 'Screen', 'Moves and inventory', 'Settings'],
       feats: [
         ['Move items with <kbd>Square</kbd>', 'In the inventory: Square picks an item up, Square on another one swaps them. The equipped weapon follows its item.'],
         ['Quick slots <kbd>L2</kbd> + d-pad', 'The first 4 slots (arrows ↑ ↓ ← →): weapon = equip, healing item = use. While L2 is held, the d-pad no longer moves the character.'],
@@ -130,6 +134,10 @@
         ['Quick turn <kbd>Square</kbd> + <kbd>Down</kbd>', 'Like in RE3: a fast 180° turn.'],
         ['In-game options menu', 'Hold <kbd>Select</kbd> 5 seconds in game: the game pauses and a menu switches the other options on or off.'],
         ['Quick reload <kbd>R1</kbd> + <kbd>Circle</kbd>', 'Fills the equipped weapon up to its capacity with the ammo of its type you carry.'],
+        ['Skip door animations', 'No door between two rooms, and its files are not loaded: room changes are about 2 seconds shorter. The door sound goes away too.'],
+        ['Quick knife <kbd>L1</kbd>', 'One knife slash with any weapon in hand, then the weapon is back; hold <kbd>Down</kbd> for a low slash. The knife must be in your inventory. The first slash loads the knife (short pause), and there is no slash sound with another weapon in hand.'],
+        ['Stronger knife (cheat)', 'Knife damage x5: any zombie falls in two hits, often one. Off = the original damage.'],
+        ['Faster knife (cheat)', 'The knife slashes twice as fast, and zombies can be hit again while they are still reeling. Off = the original speed.'],
       ],
     },
     fr: {
@@ -147,6 +155,7 @@
       dlBin: 'Télécharger le .bin patché (+ .cue)', dlPpf: 'Télécharger un .ppf',
       note: 'Le <b>.ppf</b> sert à DuckStation (« Apply Image Patches » dans les réglages Console) : place-le à côté de l\'image d\'origine (.bin ou .chd) avec le même nom de fichier — le patcheur le nomme d\'après ton fichier. Depuis un .chd, seul le .ppf peut être produit.',
       footer: 'Le patch ne modifie que l\'exécutable du jeu, pas les textures.',
+      groups: ['Armes et soins', 'Écran', 'Déplacements et inventaire', 'Réglages'],
       feats: [
         ['Déplacer les objets avec <kbd>Carré</kbd>', 'Dans l\'inventaire : Carré prend un objet, Carré sur un autre les échange. L\'arme équipée suit son objet.'],
         ['Cases rapides <kbd>L2</kbd> + croix', 'Les 4 premières cases (flèches ↑ ↓ ← →) : arme = équiper, soin = utiliser. Pendant L2, la croix ne fait plus marcher.'],
@@ -156,6 +165,10 @@
         ['Demi-tour <kbd>Carré</kbd> + <kbd>Bas</kbd>', 'Comme dans RE3 : un demi-tour rapide.'],
         ['Menu d\'options en jeu', 'Maintiens <kbd>Select</kbd> 5 secondes en jeu : le jeu se met en pause et un menu active ou désactive les autres options.'],
         ['Rechargement rapide <kbd>R1</kbd> + <kbd>Rond</kbd>', 'Remplit l\'arme équipée jusqu\'à sa capacité avec les munitions de ce type que tu portes.'],
+        ['Passer les animations de porte', 'Plus de porte entre deux salles, et ses fichiers ne sont plus chargés : environ 2 secondes de moins par changement de salle. Le bruit de la porte disparaît aussi.'],
+        ['Couteau rapide <kbd>L1</kbd>', 'Un coup de couteau avec n\'importe quelle arme en main, puis l\'arme revient ; avec <kbd>Bas</kbd> maintenu, coup bas. Il faut avoir le couteau dans l\'inventaire. Le premier coup charge le couteau (courte pause), et le coup est muet si une autre arme est en main.'],
+        ['Couteau plus fort (triche)', 'Dégâts du couteau x5 : un zombie tombe en deux coups au plus, souvent en un. Décoché = dégâts d\'origine.'],
+        ['Couteau plus rapide (triche)', 'Le couteau frappe deux fois plus vite, et un zombie peut être touché de nouveau pendant qu\'il recule. Décoché = vitesse d\'origine.'],
       ],
     },
   };
@@ -168,14 +181,21 @@
 
   document.getElementById('ver').textContent = D.version;
   const box = document.getElementById('features');
-  const nFeat = T.en.feats.length;
-  const checks = [];
-  for (let i = 0; i < nFeat; i++) {
-    const l = document.createElement('label');
-    l.className = 'feat';
-    l.innerHTML = '<input type="checkbox" checked><div><b></b><span></span></div>';
-    box.appendChild(l);
-    checks.push(l.querySelector('input'));
+  const checks = [], labels = [], heads = [];     /* checks, labels: by config byte */
+  for (const group of D.groups) {
+    const h = document.createElement('h3');
+    box.appendChild(h);
+    heads.push(h);
+    for (const i of group) {
+      const l = document.createElement('label');
+      l.className = 'feat';
+      l.innerHTML = '<input type="checkbox" checked><div><b></b><span></span></div>';
+      box.appendChild(l);
+      const c = l.querySelector('input');
+      c.checked = !!D.defaults[i];
+      checks[i] = c;
+      labels[i] = l;
+    }
   }
   try { const saved = JSON.parse(store.get('re1hk.features') || 'null');
         if (Array.isArray(saved)) saved.forEach((v, i) => { if (checks[i]) checks[i].checked = !!v; }); } catch (e) {}
@@ -193,7 +213,8 @@
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach(e => { e.innerHTML = T[lang][e.dataset.t]; });
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-    box.querySelectorAll('label.feat').forEach((l, i) => {
+    heads.forEach((h, i) => { h.textContent = T[lang].groups[i]; });
+    labels.forEach((l, i) => {
       l.querySelector('b').innerHTML = T[lang].feats[i][0];
       l.querySelector('span').innerHTML = T[lang].feats[i][1];
     });

@@ -28,29 +28,41 @@ from versions import VERSIONS, header  # noqa: E402
 
 PPF_DESC = 'RE1 DC - quick slots, HUD, quick turn'
 
-# in-game options menu (feat_options.S), English in every version:
-# title, the 6 options (config bytes 0..5), on / off, help ('[]' = Square)
-MENU_TEXT = ['MOD OPTIONS', 'MENU - MOVE ITEMS WITH []', 'L2 - HOTKEYS', 'OVERLAY - L2 SHORTCUTS',
-             'OVERLAY - HP', 'OVERLAY - GUN AND AMMO', 'QUICK TURN WITH DOWN+SQUARE',
-             'QUICK RELOAD WITH R1+O', 'ON', 'OFF', 'X: SWITCH   START: BACK']
-MENU_LINES = 7                    # = OPT_COUNT in feat_options.S
+# in-game options menu (feat_options.S), English in every version: themes, then
+# the options of a theme (config byte, label). '[]' = Square. No J, Z (font.py)
+MENU = [
+    ('WEAPONS AND HEALING', [(1, 'L2 - HOTKEYS'), (7, 'QUICK RELOAD WITH R1+O'), (9, 'KNIFE WITH L1'),
+                             (10, 'KNIFE DAMAGE X5'), (11, 'KNIFE SPEED X2')]),
+    ('SCREEN', [(2, 'OVERLAY - L2 SHORTCUTS'), (3, 'OVERLAY - HP'), (4, 'OVERLAY - GUN AND AMMO')]),
+    ('MOVES AND INVENTORY', [(5, 'QUICK TURN WITH DOWN+SQUARE'), (8, 'SKIP DOOR ANIMATIONS'),
+                             (0, 'MENU - MOVE ITEMS WITH []')]),
+]
+MENU_OPTION = 6                   # config byte of the menu itself: not listed
+FEATURES = 1 + sum(len(o) for _, o in MENU)
+assert sorted([MENU_OPTION] + [c for _, o in MENU for c, _ in o]) == list(range(FEATURES))
 
 
 def menu_files(vid):
     """build/<vid>/font.inc and strings.inc, included by feat_options.S"""
     import font
     assert len(font.CHARS) == 42, 'FONT_GLYPHS in feat_options.S'
-    for text in MENU_TEXT:
-        assert all(c in font.CHARS for c in text), text
     open(vdir(vid, 'font.inc'), 'w', newline='\n').write(font.asm())
-    t = MENU_TEXT
-    enc = lambda s: ', '.join(str(g) for g in font.encode(s) + [0xff])
-    out = ['opt_labels:'] + ['        .word str_opt%d' % i for i in range(MENU_LINES)]
-    names = ['str_title'] + ['str_opt%d' % i for i in range(MENU_LINES)] + ['str_on', 'str_off', 'str_help']
-    assert len(names) == len(t)
-    for name, text in zip(names, t):
+    def enc(s):
+        assert all(c in font.CHARS for c in s), s
+        return ', '.join(str(g) for g in font.encode(s) + [0xff])
+    rows = [(0x80 | (i + 1), name) for i, (name, _) in enumerate(MENU)]
+    pages = [(0, len(rows))]
+    for _, options in MENU:
+        assert len(options) <= 5, 'room for 5 lines (OPT_Y, opt_panel)'
+        pages.append((len(rows), len(options)))
+        rows += options
+    out = ['opt_labels:'] + ['        .word str_%d' % i for i in range(len(rows))]
+    out.append('opt_pages: .byte %s   /* first row, rows */' % ', '.join('%d, %d' % p for p in pages))
+    out.append('opt_rows: .byte %s   /* 0x80 | page, or config byte */' % ', '.join(str(c) for c, _ in rows))
+    for name, text in ([('str_%d' % i, label) for i, (_, label) in enumerate(rows)] +
+                       [('str_title', 'MOD OPTIONS'), ('str_on', 'ON'), ('str_off', 'OFF'),
+                        ('str_help', 'X: CHOOSE   START: BACK'), ('str_cursor', '>')]):
         out.append('%s: .byte %s   /* %s */' % (name, enc(text), text))
-    out.append('str_cursor: .byte %s' % enc('>'))
     out.append('        .balign 4')
     open(vdir(vid, 'strings.inc'), 'w', newline='\n').write('\n'.join(out) + '\n')
 
@@ -117,22 +129,28 @@ def assemble(vid):
     make_tail(b('exe'), b('tail.bin'))
     t_size = struct.unpack_from('<I', open(b('exe'), 'rb').read(), 0x1C)[0]
     tail_start = build_patch.ORIG_BASE + t_size - build_patch.BLOCK
-    open(b('version.h'), 'w', newline='\n').write(
-        header(vid) + '#define %-16s 0x%08x\n#define %-16s 0x%x\n' % ('TAIL_START', tail_start, 'BLOCK_SIZE', build_patch.BLOCK))
-    menu_files(vid)
+    # feat_quickknife.S: the frames kept in VRAM_SAVE and the two at the end of
+    # QK_CODE must be a multiple of 104 bytes apart (there is some room to shift)
     a = VERSIONS[vid]['addr']
+    shift = min(64, (a['QK_CODE'] + a['QK_CODE_SIZE'] - 2 * 104 - a['VRAM_SAVE'] - 8) % 104) & ~3
+    open(b('version.h'), 'w', newline='\n').write(
+        header(vid) + '#define %-16s 0x%08x\n#define %-16s 0x%x\n#define %-16s %d\n' % (
+            'TAIL_START', tail_start, 'BLOCK_SIZE', build_patch.BLOCK, 'QK_SHIFT', shift))
+    menu_files(vid)
     open(b('link.ld'), 'w', newline='\n').write(
         'SECTIONS {\n  . = 0x%08X;\n  .text : { *(.text) *(.data) *(.tail) }\n'
-        '  . = 0x%08X;\n  .text2 : { *(.text2) }\n'
-        '  /DISCARD/ : { *(.MIPS.abiflags) *(.reginfo) *(.pdr) *(.gnu.attributes) }\n}\n'
-        % (build_patch.HOOK_BASE, a['OPT_CODE']))
+        '%s  /DISCARD/ : { *(.MIPS.abiflags) *(.reginfo) *(.pdr) *(.gnu.attributes) }\n}\n'
+        % (
+            build_patch.HOOK_BASE,
+            ''.join('  %s 0x%08X : { *(%s) }\n' % (z[0], a[z[2]], z[0]) for z in build_patch.ZONES)))
     pre = subprocess.check_output([tool('cpp'), '-P', '-undef', '-I', vdir(vid), os.path.join(SRC, 'hotkey.S')]).decode()
     open(b('hotkey.pre.s'), 'w', newline='\n').write(pre)
     run(sys.executable, os.path.join(SRC, 'fix_delay.py'), b('hotkey.pre.s'), b('hotkey.s'))
     run(tool('as'), '-march=r3000', '-mno-shared', '-EL', '-I', vdir(vid), '-o', b('hotkey.o'), b('hotkey.s'))
     run(tool('ld'), '-EL', '-T', b('link.ld'), '-o', b('hotkey.elf'), b('hotkey.o'))
     run(tool('objcopy'), '-O', 'binary', '-j', '.text', b('hotkey.elf'), b('hotkey.bin'))
-    run(tool('objcopy'), '-O', 'binary', '-j', '.text2', b('hotkey.elf'), b('hotkey2.bin'))
+    for z in build_patch.ZONES:
+        run(tool('objcopy'), '-O', 'binary', '-j', z[0], b('hotkey.elf'), b(z[1]))
     check_hazards(vid)
 
 
@@ -141,14 +159,14 @@ def check_hazards(vid):
     b = lambda n: vdir(vid, n)
     syms = build_patch.symbols(b('hotkey.elf'))
     code_end = syms['code_end']
-    data = (syms['config'], syms['config'] + 8)     # config: data, not code
-    code2 = (syms['opt_start'], syms['opt_code_end'])
+    data = (syms['config'], syms['config_end'])     # config: data, not code
+    zones = [(syms[z[4]], syms[z[5]]) for z in build_patch.ZONES]
     d = subprocess.check_output([tool('objdump'), '-d', '-EL', b('hotkey.elf')]).decode().splitlines()
     ins = []
     for l in d:
         m = re.match(r'^\s*(?:ffffffff)?([0-9a-f]{8}):\s+([0-9a-f]{8})\s+(\S+)\s*(.*)$', l)
         a = int(m.group(1), 16) if m else 0
-        if m and (a < code_end and not data[0] <= a < data[1] or code2[0] <= a < code2[1]):
+        if m and (a < code_end and not data[0] <= a < data[1] or any(lo <= a < hi for lo, hi in zones)):
             ins.append((m.group(1), m.group(3), m.group(4)))
     bad = 0
     jumps = ('j', 'jal', 'jr', 'jalr')
@@ -163,11 +181,11 @@ def check_hazards(vid):
             if nxt.startswith('b') or nxt in jumps:
                 print('BRANCH IN DELAY SLOT', a); bad += 1
     size = os.path.getsize(b('hotkey.bin'))
-    size2 = os.path.getsize(b('hotkey2.bin'))
-    max2 = VERSIONS[vid]['addr']['OPT_CODE_SIZE']
-    print('%-5s code %d octets, bloc %d / %d, menu %d / %d, hazards %d' % (
-        vid, code_end - syms['_start'], size, build_patch.BLOCK, size2, max2, bad))
-    if bad or size > build_patch.BLOCK or size2 > max2:
+    rooms = [(os.path.getsize(b(z[1])), VERSIONS[vid]['addr'][z[3]]) for z in build_patch.ZONES]
+    rooms[1] = (rooms[1][0], syms['qk_data'] - syms['qk_start'])       # knife data after the code
+    print('%-5s code %d octets, bloc %d / %d, zones %s, hazards %d' % (
+        vid, code_end - syms['_start'], size, build_patch.BLOCK, ', '.join('%d / %d' % r for r in rooms), bad))
+    if bad or size > build_patch.BLOCK or any(u > r for u, r in rooms):
         sys.exit('construction refusée')
 
 
@@ -212,10 +230,13 @@ def make_patcher(vids):
         syms = build_patch.symbols(b('hotkey.elf'))
         exe = open(b('exe'), 'rb').read()
         data['configOffset'] = syms['config'] - syms['_start']
+        data['features'] = FEATURES
+        data['groups'] = [[c for c, _ in options] for _, options in MENU] + [[MENU_OPTION]]     # page order
+        data['defaults'] = list(open(b('hotkey.bin'), 'rb').read()[data['configOffset']:][:data['features']])
         data['versions'][vid] = {
             'name': v['name'], 'serial': v['serial'],
             'code': base64.b64encode(open(b('hotkey.bin'), 'rb').read()[:syms['taildata'] - syms['_start']]).decode(),
-            'code2': base64.b64encode(open(b('hotkey2.bin'), 'rb').read()).decode(), 'code2Addr': v['addr']['OPT_CODE'],
+            'zones': [[v['addr'][z[2]], base64.b64encode(open(b(z[1]), 'rb').read()).decode()] for z in build_patch.ZONES],
             'hooks': [[site, orig, build_patch.jal(syms[name])] for site, orig, name in build_patch.hooks(vid)],
             'pc0': v['addr']['GAME_ENTRY'], 'tSize': struct.unpack_from('<I', exe, 0x1C)[0],
             'exeLba': v['exe_lba'], 'exeSectors': v['exe_sectors'],

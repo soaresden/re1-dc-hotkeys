@@ -8,7 +8,7 @@ looks like a pointer into the code counts):
   - every aligned word of the image whose value points into the image
     (function pointer tables, switch tables);
   - every lui + addiu / ori pair that builds an address in the image.
-A path ends after jr / j / break (+ its delay slot). The code part of the
+A path ends after jr / j (+ its delay slot). The code part of the
 image is taken as everything before the first long run of words that do
 not decode as plausible instructions. Prints the unreached ranges."""
 import struct, sys
@@ -57,7 +57,7 @@ def main():
                 todo.append(i + 1 + off)
                 if op == 4 and rs == 0 and rt == 0:   # b (beq zero, zero)
                     stop = True
-            elif op == 0 and funct in (8, 0x0D):      # jr, break
+            elif op == 0 and funct == 8:              # jr (break goes on: division checks)
                 stop = True
             if stop:
                 if i + 1 < n:
