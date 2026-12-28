@@ -11,6 +11,7 @@
   - **Knife damage x5**: any zombie falls in two hits at most, often one;
   - **Knife speed x2**: slashes twice as fast, and a zombie can be hit again while it is still reeling.
 - **Options menu on two levels**: three themes (weapons and healing, screen, moves and inventory), then the options of the theme. **Start** goes back to the themes, then to the game. The patcher page uses the same groups.
+- **New look for the patcher**, after the game's inventory screen (drawn from scratch, no game asset): the ECG shows whether your game image is recognised.
 
 ### Fixed
 - Quick actions (weapon change, healing, quick turn, reload) are refused while a zombie holds you.

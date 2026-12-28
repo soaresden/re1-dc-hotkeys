@@ -5,93 +5,163 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RE1 Hotkeys Patcher</title>
 <style>
+  /* the look of the game's inventory screen: metal frames, blue cells, red
+     cursor, green ECG. Everything is drawn here, nothing comes from the game */
   :root {
-    --bg: #f4f1ec; --card: #ffffff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd6cc;
-    --accent: #8f1d14; --accent-ink: #ffffff; --ok: #2f7d32; --bad: #b3261e; --chip: #efe9e1;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #141211; --card: #1e1b19; --ink: #ece7e1; --muted: #a39b92; --line: #35302c;
-      --accent: #c8392b; --accent-ink: #ffffff; --ok: #6cc070; --bad: #ff8a80; --chip: #2a2623;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #141211; --card: #1e1b19; --ink: #ece7e1; --muted: #a39b92; --line: #35302c;
-    --accent: #c8392b; --accent-ink: #ffffff; --ok: #6cc070; --bad: #ff8a80; --chip: #2a2623;
+    color-scheme: dark;
+    --black: #060607; --ink: #e9e6da; --muted: #a9a79b;
+    --hi: #a3a596; --metal: #6c6f63; --metal-dk: #46483f; --lo: #22231f;
+    --cell: #10105c; --cell-hi: #2c2c9c; --cell-lo: #07072c;
+    --green: #35e04a; --yellow: #f0dc3c; --red: #ff4436; --blood: #7d0b0b;
+    --menu: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Times New Roman", Times, "Liberation Serif", serif;
+    --type: "Lucida Console", "DejaVu Sans Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
-  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  .lang { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
-  .lang button { border: 0; border-radius: 0; padding: 6px 10px; background: var(--card); }
-  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-            padding: 18px 18px 16px; margin-bottom: 16px; }
-  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
-  .step { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
-          border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px;
-          margin-right: 8px; vertical-align: 1px; }
-  input[type=file] { width: 100%; padding: 10px; border: 1px dashed var(--line); border-radius: 8px;
-                     background: var(--chip); color: var(--ink); }
-  .status { margin-top: 10px; font-size: 14px; min-height: 21px; }
-  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
-  .versions { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
-  label.feat { display: flex; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); cursor: pointer; }
-  #features h3 { font-size: 16px; margin: 18px 0 4px; color: var(--accent); }
-  #features h3:first-child { margin-top: 0; }
-  h3 + label.feat { border-top: 0; }
-  label.feat { margin-left: 14px; }
-  label.feat input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
-  .feat b { display: block; }
-  .feat span { color: var(--muted); font-size: 14px; }
-  kbd { background: var(--chip); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px;
-        font: 12px/18px ui-monospace, Consolas, monospace; }
+  html { overflow-x: clip; }
+  body { margin: 0; overflow-x: clip; background: var(--black); color: var(--ink); font: 15px/1.55 var(--menu); }
+  main { max-width: 800px; margin: 0 auto; padding: 0 16px 48px; }
+
+  /* title over a checkered floor that fades into the dark */
+  header { position: relative; margin: 0 calc(50% - 50vw) 14px; padding: 34px 16px 40px; overflow: hidden; text-align: center; }
+  header::before { content: ""; position: absolute; left: -60%; right: -60%; bottom: 0; height: 520px; z-index: -1;
+    background: repeating-conic-gradient(#5a4f45 0 25%, #14110f 0 50%) 50% 0 / 96px 96px;
+    transform: perspective(260px) rotateX(54deg); transform-origin: 50% 100%;
+    -webkit-mask-image: linear-gradient(transparent 25%, #000); mask-image: linear-gradient(transparent 25%, #000); }
+  h1 { font: 400 clamp(34px, 8vw, 58px)/1 var(--serif); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 12px;
+       color: #f3efe2; text-shadow: 0 0 18px #b3121288, 0 3px 0 #4d0606; text-wrap: balance; }
+  .sub { margin: 0; color: #cfcabb; text-shadow: 0 1px 3px #000; }
+  .warn { font: italic 17px/1.4 var(--serif); margin: 0 0 6px; color: #efeadb; text-shadow: 0 1px 4px #000; }
+  .lang { position: relative; display: inline-flex; gap: 4px; margin-bottom: 18px; }
+  .lang button { min-width: 52px; padding: 5px 10px; font-size: 14px; }
+
+  /* metal */
+  section, button, input[type=file]::file-selector-button {
+    background: linear-gradient(#777a6d, var(--metal) 40%, var(--metal-dk));
+    border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); }
+  section { padding: 12px; margin-bottom: 14px; box-shadow: 0 0 0 1px #000; }
+  h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 19px; line-height: 1.2;
+       text-transform: uppercase; letter-spacing: .06em; color: #fff; text-shadow: 1px 1px 0 #000; }
+  .step { min-width: 30px; padding: 1px 0; text-align: center; background: #000; color: var(--green);
+          border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); font: 17px/22px var(--type); }
+  .screen { background: #000; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); padding: 14px; }
+  button { font: 700 16px/1.2 var(--menu); letter-spacing: .03em; color: #fff; text-shadow: 1px 1px 0 #000;
+           padding: 10px 16px; cursor: pointer; border-radius: 0; }
+  button:active:not(:disabled) { border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+  .lang button[aria-pressed="true"] { background: var(--blood); border-color: #d8483c #3d0404 #3d0404 #d8483c; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+  /* 1: the game image and its condition */
+  .image { display: grid; grid-template-columns: 1fr 190px; gap: 14px; }
+  input[type=file] { width: 100%; padding: 8px; background: var(--cell); color: var(--ink); font: inherit;
+                     border: 2px solid; border-color: var(--cell-lo) var(--cell-hi) var(--cell-hi) var(--cell-lo); }
+  input[type=file]::file-selector-button { font: 700 15px var(--menu); color: #fff; text-shadow: 1px 1px 0 #000;
+                                           padding: 7px 12px; margin-right: 12px; cursor: pointer; }
+  .status { margin-top: 12px; min-height: 46px; }
+  .status.ok { color: var(--green); } .status.bad { color: #ff8478; }
+  .versions, .note { font-size: 14.5px; margin: 10px 0 0; }
+  .note { color: var(--muted); }
+  .versions { color: #f1efe4; text-shadow: 1px 1px 0 #000; }
+  .ecg { --c: var(--yellow); color: var(--c); align-self: start; background: #000;
+         border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+         background-image: linear-gradient(#0d3a16 1px, transparent 1px), linear-gradient(90deg, #0d3a16 1px, transparent 1px);
+         background-size: 12px 12px; }
+  .ecg.ok { --c: var(--green); } .ecg.bad { --c: var(--red); }
+  .ecg svg { display: block; width: 100%; height: 84px; fill: none; stroke: var(--c); stroke-width: 2; }
+  .ecg path { display: none; }
+  .ecg:not(.ok):not(.bad) .p2, .ecg.ok .p1, .ecg.bad .p3 { display: inline; }
+  .ecg .dim { opacity: .28; }
+  .ecg .run { stroke-dasharray: 26 74; animation: run 2.2s linear infinite; }
+  .ecg.ok .run { animation-duration: 1.5s; } .ecg.bad .run { animation-duration: 3s; }
+  @keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+  .ecg b { display: block; padding: 0 8px 5px; text-align: right; font: 700 18px/1.2 var(--menu); text-shadow: 0 0 6px var(--c); }
+
+  /* 2: the options, as items */
+  h3 { margin: 18px 0 8px; font: 400 23px/1.2 var(--serif); color: #f3efe2; border-bottom: 1px solid var(--blood); padding-bottom: 4px; }
+  h3:first-child { margin-top: 0; }
+  label.feat { position: relative; display: grid; grid-template-columns: 72px 1fr 44px; gap: 14px; align-items: center;
+               padding: 7px; cursor: pointer; border: 2px solid transparent; }
+  label.feat:hover, label.feat:focus-within { border-color: var(--red); }
+  .feat input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .feat i { display: block; padding: 5px; background: linear-gradient(135deg, #191980, var(--cell));
+            border: 2px solid; border-color: var(--cell-hi) var(--cell-lo) var(--cell-lo) var(--cell-hi); }
+  .feat svg { display: block; width: 100%; height: 40px; fill: none; stroke: #d9dccd; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .feat svg .f { fill: #d9dccd; stroke: none; } .feat svg .g { stroke: var(--green); } .feat svg .r { stroke: var(--red); }
+  .feat input:not(:checked) + i { filter: grayscale(1) brightness(.5); }
+  .feat b { display: block; font-size: 17px; line-height: 1.3; }
+  .feat span { color: var(--muted); font-size: 14.5px; line-height: 1.45; display: block; }
+  .feat em { font: 700 16px var(--type); text-align: right; color: var(--red); }
+  .feat em::before { content: "OFF"; }
+  .feat input:checked ~ em { color: var(--green); } .feat input:checked ~ em::before { content: "ON"; }
+  kbd { display: inline-block; background: #3a3b38; border: 1px solid; border-color: var(--hi) #000 #000 var(--hi);
+        padding: 0 6px; font: 700 13px/19px var(--menu); color: #fff; }
+
+  /* 3 */
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-  button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line);
-           background: var(--chip); color: var(--ink); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  button:disabled { opacity: .45; cursor: default; }
-  .note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
-  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }
-  footer a { color: inherit; }
+  .buttons button { flex: 1 1 240px; padding: 14px 16px; font-size: 17px; background: linear-gradient(#24249a, var(--cell));
+                    border-color: #5a5ad0 var(--cell-lo) var(--cell-lo) #5a5ad0; }
+  .buttons button:not(:disabled):hover { border-color: var(--red); }
+  button:disabled { filter: grayscale(1) brightness(.7); color: #b9b9b9; cursor: default; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 22px; }
+  footer a { color: var(--ink); }
+  @media (max-width: 560px) {
+    .image { grid-template-columns: 1fr; }
+    .ecg svg { height: 64px; }
+    .screen { padding: 10px; }
+    label.feat { grid-template-columns: 56px 1fr 36px; gap: 10px; padding: 7px 3px; }
+    .feat svg { height: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ecg .run { animation: none; stroke-dasharray: none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div>
-      <h1>RE1 Hotkeys Patcher</h1>
-      <p class="sub">Resident Evil – Director's Cut · <span data-t="version"></span> <span id="ver"></span></p>
-    </div>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en">EN</button>
       <button type="button" data-lang="fr">FR</button>
     </div>
+    <h1>RE1 Hotkeys</h1>
+    <p class="warn" data-t="warn"></p>
+    <p class="sub">Resident Evil – Director's Cut · <span data-t="version"></span> <span id="ver"></span></p>
   </header>
 
   <section>
     <h2><span class="step">1</span><span data-t="s1"></span></h2>
-    <input type="file" id="file" accept=".bin,.chd">
-    <div class="status" id="status"></div>
+    <div class="screen image">
+      <div>
+        <input type="file" id="file" accept=".bin,.chd" aria-label="Game image">
+        <div class="status" id="status" role="status"></div>
+      </div>
+      <div class="ecg" id="ecg" aria-hidden="true">
+        <svg viewBox="0 0 180 84" preserveAspectRatio="none">
+          <path class="dim p1" d="M0 48H28L34 40 40 48H48L54 12 62 74 68 48H108L114 40 120 48H128L134 12 142 74 148 48H180"/>
+          <path class="run p1" pathLength="100" d="M0 48H28L34 40 40 48H48L54 12 62 74 68 48H108L114 40 120 48H128L134 12 142 74 148 48H180"/>
+          <path class="dim p2" d="M0 48H40L48 42 56 48H72L80 28 90 62 98 48H132L140 42 148 48H180"/>
+          <path class="run p2" pathLength="100" d="M0 48H40L48 42 56 48H72L80 28 90 62 98 48H132L140 42 148 48H180"/>
+          <path class="dim p3" d="M0 48H66L74 44 82 54 90 48H180"/>
+          <path class="run p3" pathLength="100" d="M0 48H66L74 44 82 54 90 48H180"/>
+        </svg>
+        <b id="cond"></b>
+      </div>
+    </div>
     <p class="versions" id="versions"></p>
   </section>
 
   <section>
     <h2><span class="step">2</span><span data-t="s2"></span></h2>
-    <div id="features"></div>
+    <div class="screen" id="features"></div>
   </section>
 
   <section>
     <h2><span class="step">3</span><span data-t="s3"></span></h2>
-    <div class="buttons">
-      <button class="primary" id="dlBin" disabled data-t="dlBin"></button>
-      <button id="dlPpf" disabled data-t="dlPpf"></button>
+    <div class="screen">
+      <div class="buttons">
+        <button type="button" id="dlBin" disabled data-t="dlBin"></button>
+        <button type="button" id="dlPpf" disabled data-t="dlPpf"></button>
+      </div>
+      <p class="note" data-t="note"></p>
     </div>
-    <p class="note" data-t="note"></p>
   </section>
 
   <footer><span data-t="footer"></span> · <a href="https://github.com/soaresden/re1-dc-hotkeys">GitHub</a></footer>
@@ -586,6 +656,8 @@ window.RE1Patch = Object.assign(window.RE1Patch || {}, { DATA: {"version": "2026
   const P = window.RE1Patch, D = P.DATA;
   const T = {
     en: {
+      warn: 'This page contains scenes of quick reloading and modern comfort.',
+      cond: ['Caution', 'Fine', 'Danger'],
       version: 'version', s1: 'Game image', s2: 'Options', s3: 'Patch',
       pick: 'Pick the original <b>.bin</b> (Redump, data track) or <b>.chd</b> of the game. Nothing is uploaded: everything happens in your browser.',
       supported: 'Supported: ',
@@ -617,6 +689,8 @@ window.RE1Patch = Object.assign(window.RE1Patch || {}, { DATA: {"version": "2026
       ],
     },
     fr: {
+      warn: 'Cette page contient des scènes de rechargement rapide et de confort moderne.',
+      cond: ['Attention', 'Bien', 'Danger'],
       version: 'version', s1: 'Image du jeu', s2: 'Options', s3: 'Patcher',
       pick: 'Choisis le <b>.bin</b> (Redump, piste de données) ou le <b>.chd</b> d\'origine du jeu. Rien n\'est envoyé : tout se passe dans ton navigateur.',
       supported: 'Versions prises en charge : ',
@@ -657,6 +731,21 @@ window.RE1Patch = Object.assign(window.RE1Patch || {}, { DATA: {"version": "2026
 
   document.getElementById('ver').textContent = D.version;
   const box = document.getElementById('features');
+  /* one drawing per option (config byte), 48 x 32 */
+  const ICONS = [
+    '<path d="M4 8h14v14H4zM30 8h14v14H30z"/><path class="g" d="M20 12h7m-3-3 3 3-3 3M28 19h-7m3-3-3 3 3 3"/>',
+    '<path d="M20 3h8v9h9v8h-9v9h-8v-9h-9v-8h9z"/><path class="g" d="M24 6v3M24 23v3M14 16h3M31 16h3"/>',
+    '<path d="M2 6h44v20H2z" opacity=".5"/><path d="M5 17h8v6H5zM15 17h8v6h-8zM25 17h8v6h-8zM35 17h8v6h-8z"/>',
+    '<path class="g" d="M3 17h10l3-5 4 5h4l4-12 5 22 4-10h8"/>',
+    '<path class="f" d="M6 8h34l2 3v5H26l-2 4h-6l-3 8H7l3-12H6z"/>',
+    '<path d="M14 28V13a9 9 0 0 1 18 0v13"/><path class="g" d="m26 20 6 7 6-7"/>',
+    '<path d="M8 4h32v24H8z"/><path class="g" d="M13 11h12M13 16h12M13 21h12"/><path class="r" d="M31 11h4M31 16h4M31 21h4"/>',
+    '<path d="M9 28V14c0-5 2-8 4-10 2 2 4 5 4 10v14zM20 28V14c0-5 2-8 4-10 2 2 4 5 4 10v14zM31 28V14c0-5 2-8 4-10 2 2 4 5 4 10v14zM9 23h8M20 23h8M31 23h8"/>',
+    '<path d="M14 29V3h20v26M9 29h30M18 7h12v7H18zM18 18h12v7H18z"/>',
+    '<path class="f" d="M3 23C9 16 17 11 27 7l3 6C22 17 13 21 3 23z"/><path d="m26 4 6 11" stroke-width="2.5"/><path d="m32 8 11-5" stroke-width="6"/>',
+    '<path class="f" d="M3 23C9 16 17 11 27 7l3 6C22 17 13 21 3 23z"/><path d="m26 4 6 11" stroke-width="2.5"/><path d="m32 8 11-5" stroke-width="6"/><path class="r" d="M8 27v2M14 26v4M20 23v3" stroke-width="3"/>',
+    '<path class="f" d="M3 23C9 16 17 11 27 7l3 6C22 17 13 21 3 23z"/><path d="m26 4 6 11" stroke-width="2.5"/><path d="m32 8 11-5" stroke-width="6"/><path class="g" d="M3 6h14M3 12h8M22 21h14M16 27h12"/>',
+  ];
   const checks = [], labels = [], heads = [];     /* checks, labels: by config byte */
   for (const group of D.groups) {
     const h = document.createElement('h3');
@@ -665,7 +754,7 @@ window.RE1Patch = Object.assign(window.RE1Patch || {}, { DATA: {"version": "2026
     for (const i of group) {
       const l = document.createElement('label');
       l.className = 'feat';
-      l.innerHTML = '<input type="checkbox" checked><div><b></b><span></span></div>';
+      l.innerHTML = '<input type="checkbox"><i><svg viewBox="0 0 48 32" aria-hidden="true">' + ICONS[i] + '</svg></i><div><b></b><span></span></div><em aria-hidden="true"></em>';
       box.appendChild(l);
       const c = l.querySelector('input');
       c.checked = !!D.defaults[i];
@@ -684,6 +773,8 @@ window.RE1Patch = Object.assign(window.RE1Patch || {}, { DATA: {"version": "2026
     const t = T[lang][key];
     status.innerHTML = typeof t === 'function' ? t(arg) : t;
     status.className = 'status ' + (cls || '');
+    document.getElementById('ecg').className = 'ecg ' + (cls || '');       /* the condition of the image */
+    document.getElementById('cond').textContent = T[lang].cond[cls === 'ok' ? 1 : cls === 'bad' ? 2 : 0];
   }
   function render() {
     document.documentElement.lang = lang;

@@ -11,6 +11,7 @@
   - **Dégâts du couteau x5** : un zombie tombe en deux coups au plus, souvent en un ;
   - **Vitesse du couteau x2** : des coups deux fois plus rapides, et un zombie peut être touché de nouveau pendant qu'il recule.
 - **Menu d'options sur deux niveaux** : trois thèmes (armes et soins, écran, déplacements et inventaire), puis les options du thème. **Start** revient aux thèmes, puis au jeu. La page du patcheur suit les mêmes groupes.
+- **Nouvel habillage du patcheur**, d'après l'écran d'inventaire du jeu (entièrement dessiné, sans élément du jeu) : l'électrocardiogramme indique si ton image du jeu est reconnue.
 
 ### Corrections
 - Les actions rapides (changement d'arme, soin, demi-tour, rechargement) sont refusées pendant qu'un zombie te tient.
